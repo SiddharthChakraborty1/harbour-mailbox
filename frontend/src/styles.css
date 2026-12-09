@@ -92,3 +92,38 @@ aside h3 { margin: 0; }
 .back-link { display: none !important; }
 .nav { align-items: center; gap: 6px; }
 .count { flex-shrink: 0; height: 18px; line-height: 18px; }
+
+/* --- clearer separation between areas --- */
+.sidebar { background: #e6ebf2; }
+.list { background: #f4f6f9; }
+.detail { background: #fbfcfd; }
+.conversation-panel { background: #fff; border: 1px solid #dfe5ee; border-radius: 10px; padding: 14px; }
+.conversation-panel .msg.client { background: #f6f8fb; }
+.conversation-panel .composer { background: #fff; border: 1px solid #c9d1dd; }
+.conversation-panel .composer.note { background: #fff8e1; border-color: #e0b84d; }
+.request-panel { background: #eef2f7; border: 1px solid #dfe5ee; border-radius: 10px; padding: 12px; position: sticky; top: 0; }
+.request-panel .card { border-color: #d6dde8; }
+.panel-title { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: #4a5568; }
+@media (max-width: 1250px) { .request-panel { position: static; } }
+.detail-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.detail-header > button { flex-shrink: 0; }
+.close-box { border: 1.5px solid #1f5fbf; }
+/* Close request uses the app's own blue: solid when it's the next step, outlined otherwise. */
+.cta-secondary { border: 1.5px solid #1f5fbf; color: #1f5fbf; font-weight: 600; padding: 7px 14px; background: #fff; }
+.cta-secondary:hover { background: #eef4fd; }
+.cta-primary, .close-box button:not(.link) { background: #1f5fbf; border-color: #1f5fbf; color: #fff; font-weight: 600; padding: 7px 14px; }
+.next-step .cta-primary { white-space: nowrap; flex-shrink: 0; }
+.empty { max-width: 380px; margin: 80px auto; text-align: center; display: flex; flex-direction: column; gap: 8px; align-items: center; }
+.empty.small-empty { margin: 30px auto; }
+.empty-icon { width: 56px; height: 56px; border-radius: 50%; background: #e3ecfa; color: #1f5fbf; font-size: 26px; display: flex; align-items: center; justify-content: center; }
+.empty p { margin: 0; }
+.centre-row { justify-content: center; margin-top: 6px; }
+/* Centre the "nothing open" state vertically in the right-hand pane. */
+.detail > .empty { margin: 0 auto; height: 100%; justify-content: center; padding-bottom: 60px; }
+/* Chat convention, from the reader's side: what "we" wrote sits on the right,
+   the other party on the left. Staff: Harbour replies right, client left.
+   Client portal: their own messages right, Harbour's left. Notes span the width. */
+.msg.mine { margin-left: 12%; background: #eef4fd; border-color: #cddcf5; }
+.msg.theirs { margin-right: 12%; background: #f6f8fb; }
+@media (max-width: 1250px) { .msg.mine { margin-left: 6%; } .msg.theirs { margin-right: 6%; } }
+.warn-box { background: #fdf5e2; border: 1px solid #e8c77a; color: #6b4a00; padding: 8px 10px; border-radius: 6px; margin: 0; }

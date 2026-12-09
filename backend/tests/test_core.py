@@ -115,6 +115,16 @@ def test_tasks_need_an_owner_first(login, users):
     assert r.status_code == 400 and "owner" in r.json()["detail"]
 
 
+def test_reply_by_a_colleague_is_allowed_but_recorded(login, users):
+    elena, maya, leo = login("elena"), login("maya"), login("leo")
+    rid = new_client_request(elena)
+    take(maya, rid, users["maya"])
+    r = leo.post(f"/api/staff/requests/{rid}/messages", json={"kind": "reply", "body": "Covering for Maya"})
+    assert r.status_code == 200
+    last = r.json()["events"][-1]
+    assert last["type"] == "replied" and last["data"]["by_owner"] is False and last["data"]["owner_name"] == "Maya"
+
+
 def test_stale_version_is_rejected_instead_of_overwriting(login, users):
     elena, maya, leo = login("elena"), login("maya"), login("leo")
     rid = new_client_request(elena)

@@ -13,7 +13,7 @@ export default function ClientApp() {
     <div className={selected !== null ? "client-app has-selection" : "client-app"}>
       <section className="list">
         <button className="primary" onClick={() => setSelected("new")}>New request</button>
-        {requests.length === 0 && <p className="muted">You haven't sent us anything yet.</p>}
+        {requests.length === 0 && <div className="empty small-empty"><p className="muted">You haven't sent us anything yet.</p></div>}
         {requests.map((r) => (
           <button key={r.id} className={selected === r.id ? "row selected" : "row"} onClick={() => setSelected(r.id)}>
             <strong>{r.subject}</strong>
@@ -26,7 +26,27 @@ export default function ClientApp() {
         {selected !== null && <button className="link back-link" onClick={() => setSelected(null)}>← Back to my requests</button>}
         {selected === "new" && <NewRequest onCreated={(id) => { refresh(); setSelected(id); }} />}
         {typeof selected === "number" && <ClientDetail key={selected} id={selected} onChanged={refresh} />}
-        {selected === null && <p className="muted centre">Choose a request, or start a new one.</p>}
+        {selected === null && (
+          <div className="empty">
+            <div className="empty-icon">✉</div>
+            {requests.length > 0 ? (
+              <>
+                <h3>Select a request</h3>
+                <p className="muted">
+                  You have {requests.filter((r) => r.status === "open").length} open request
+                  {requests.filter((r) => r.status === "open").length === 1 ? "" : "s"} with us.
+                  Click one on the left to read it, or ask us something new.
+                </p>
+              </>
+            ) : (
+              <>
+                <h3>Nothing here yet</h3>
+                <p className="muted">When you send us a question or documents, you'll see the conversation here.</p>
+              </>
+            )}
+            <div className="row-inline centre-row"><button className="primary" onClick={() => setSelected("new")}>New request</button></div>
+          </div>
+        )}
       </main>
     </div>
   );
@@ -80,7 +100,7 @@ function ClientDetail({ id, onChanged }: { id: number; onChanged: () => void }) 
         {r.due_at && <span> · we aim to get back to you by {formatTime(r.due_at)}</span>}
       </div>
       {r.messages.map((m) => (
-        <div key={m.id} className={m.from_harbour ? "msg reply" : "msg client"}>
+        <div key={m.id} className={m.from_harbour ? "msg theirs" : "msg mine"}>
           <div className="small muted">{m.author_name} · {formatTime(m.created_at)}</div>
           <div className="body">{m.body}</div>
         </div>

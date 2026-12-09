@@ -158,7 +158,13 @@ def add_staff_message(db: Session, actor: User, request_id: int, kind: str, body
     req = _get_request(db, request_id)
     body = _text(body, "Message")
     db.add(Message(request=req, author_id=actor.id, kind=MessageKind(kind), body=body))
-    _log(db, req, actor, "replied" if kind == "reply" else "note_added")
+    if kind == "reply":
+        # Allowed, but recorded: the owner can see a colleague answered their client.
+        by_owner = req.owner_id == actor.id
+        _log(db, req, actor, "replied", by_owner=by_owner,
+             owner_name=None if by_owner or req.owner is None else req.owner.name)
+    else:
+        _log(db, req, actor, "note_added")
     db.commit()
 
 

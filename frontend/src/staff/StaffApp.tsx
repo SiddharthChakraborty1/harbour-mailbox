@@ -5,8 +5,15 @@ import RequestDetail from "./RequestDetail";
 import { nextStep } from "./nextStep";
 
 type View = "triage" | "mine" | "all" | "closed";
+const EMPTY: Record<View, string> = {
+  triage: "Nothing new to sort. Every request has an owner.",
+  mine: "Nothing needs you right now.",
+  all: "No open requests.",
+  closed: "Nothing has been closed yet.",
+};
+
 const VIEWS: { key: View; label: string; hint: string }[] = [
-  { key: "triage", label: "New & unsorted", hint: "Requests nobody owns yet, and client messages nobody has looked at." },
+  { key: "triage", label: "New & unsorted", hint: "Requests with no owner yet, and client messages nobody has sorted." },
   { key: "mine", label: "My work", hint: "Requests you own, and tasks colleagues have given you. Most urgent first." },
   { key: "all", label: "All open", hint: "Everything the team has open. Earliest promised date first." },
   { key: "closed", label: "Closed", hint: "Finished requests and what was achieved." },
@@ -48,14 +55,14 @@ export default function StaffApp({ me }: { me: User }) {
 
       <section className="list">
         <p className="view-hint">{VIEWS.find((v) => v.key === view)?.hint}</p>
-        {requests.length === 0 && <p className="muted">Nothing here.</p>}
+        {requests.length === 0 && <div className="empty small-empty"><div className="empty-icon">✓</div><p className="muted">{EMPTY[view]}</p></div>}
         {requests.map((r) => (
           <button key={r.id} className={selected === r.id ? "row selected" : "row"} onClick={() => setSelected(r.id)}>
             <div className="row-top">
               <strong>{r.subject}</strong>
               <span className="muted small">#{r.id}</span>
             </div>
-            <div className="small">{r.client.name} · {r.owner ? r.owner.name : <em>no owner</em>}</div>
+            <div className="small">{r.client.name} · Owner: {r.owner ? r.owner.name : <em>none</em>}</div>
             <div className="chips">
               <span className={`chip ${nextStep(r, me.id).tone}`}>{nextStep(r, me.id).title}</span>
               {r.due_at && r.status === "open" && <span className="muted small">due {formatTime(r.due_at)}</span>}
@@ -71,7 +78,19 @@ export default function StaffApp({ me }: { me: User }) {
           ? <RequestDetail key={selected} id={selected} me={me} staff={staff}
                            onChanged={refresh} onOpen={setSelected}
                            onBack={() => { setView("mine"); setSelected(null); }} />
-          : <p className="muted centre">Choose a request on the left.</p>}
+          : (
+            <div className="empty">
+              <div className="empty-icon">✉</div>
+              <h3>Select a request</h3>
+              <p className="muted">Click one in the list to see the conversation and what to do next.</p>
+              {counts && (counts.triage > 0 || counts.mine > 0) && (
+                <div className="row-inline centre-row">
+                  {counts.triage > 0 && <button onClick={() => setView("triage")}>{counts.triage} new & unsorted</button>}
+                  {counts.mine > 0 && <button onClick={() => setView("mine")}>{counts.mine} in my work</button>}
+                </div>
+              )}
+            </div>
+          )}
       </main>
     </div>
   );

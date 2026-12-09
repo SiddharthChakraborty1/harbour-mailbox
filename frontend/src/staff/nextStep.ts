@@ -15,8 +15,8 @@ export function nextStep(r: RequestSummary, meId: number): NextStep {
       : { tone: "grey", title: "Closed", detail: "Nothing to do." };
   }
   if (!r.owner) {
-    return { tone: "blue", title: "New request: nobody owns it yet",
-             detail: "Read it, then take it yourself or assign it to a colleague." };
+    return { tone: "blue", title: "New request: no owner yet",
+             detail: "Read it, then take it yourself or assign an owner." };
   }
   if (r.needs_triage) {
     return { tone: "blue", title: `New message from ${client} to sort`,
@@ -46,8 +46,8 @@ export function nextStep(r: RequestSummary, meId: number): NextStep {
   }
   if (r.open_tasks > 0) {
     return { tone: "blue", title: `${r.open_tasks} task${r.open_tasks > 1 ? "s" : ""} left for Harbour`,
-             detail: "See the task list on the right." };
+             detail: "See Tasks in the request details." };
   }
   return { tone: "green", title: "Ready to close?",
-           detail: "If the client's need is met, close it with an outcome on the right." };
+           detail: "If the client's need is met, write what was achieved below and close it." };
 }
