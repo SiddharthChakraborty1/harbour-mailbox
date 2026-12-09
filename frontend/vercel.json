@@ -1,6 +1,6 @@
 {
   "rewrites": [
-    { "source": "/api/:path*", "destination": "https://RENDER-SERVICE-NAME.onrender.com/api/:path*" },
+    { "source": "/api/:path*", "destination": "https://harbour-mailbox-api.onrender.com/api/:path*" },
     { "source": "/(.*)", "destination": "/index.html" }
   ]
 }
