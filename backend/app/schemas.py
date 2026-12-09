@@ -137,10 +137,12 @@ class RequestSummaryOut(BaseModel):
     preview: str
     # Worked out from the data, never stored:
     needs_triage: bool
+    awaiting_reply: bool
     overdue: bool
     unacknowledged: bool
     waiting_on_client: bool
     open_tasks: int
+    my_tasks: list[str]
 
 
 class RequestDetailOut(RequestSummaryOut):

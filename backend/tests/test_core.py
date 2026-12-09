@@ -96,6 +96,25 @@ def test_assigning_to_someone_else_needs_their_acknowledgement(login, users):
     assert body["unacknowledged"] is True
 
 
+def test_task_given_to_a_colleague_appears_in_their_work(login, users):
+    elena, leo, maya = login("elena"), login("leo"), login("maya")
+    rid = new_client_request(elena)
+    take(leo, rid, users["leo"])
+    leo.post(f"/api/staff/requests/{rid}/tasks",
+             json={"description": "Check proof of address", "waiting_on": "us", "assignee_id": users["maya"]})
+
+    mine = {r["id"]: r for r in maya.get("/api/staff/requests?view=mine").json()}
+    assert rid in mine and mine[rid]["my_tasks"] == ["Check proof of address"]
+    assert mine[rid]["owner"]["id"] == users["leo"]          # Leo still owns the request
+
+
+def test_tasks_need_an_owner_first(login, users):
+    elena, maya = login("elena"), login("maya")
+    rid = new_client_request(elena)
+    r = maya.post(f"/api/staff/requests/{rid}/tasks", json={"description": "Signed form", "waiting_on": "client"})
+    assert r.status_code == 400 and "owner" in r.json()["detail"]
+
+
 def test_stale_version_is_rejected_instead_of_overwriting(login, users):
     elena, maya, leo = login("elena"), login("maya"), login("leo")
     rid = new_client_request(elena)

@@ -124,6 +124,9 @@ def add_task(db: Session, actor: User, request_id: int, description: str,
              waiting_on: WaitingOn, assignee_id: int | None) -> None:
     req = _get_request(db, request_id)
     _require_open(req)
+    if req.owner_id is None:
+        # Work without an accountable owner is exactly what Harbour loses track of.
+        raise DomainError("Assign an owner before adding tasks")
     description = _text(description, "Task")
     assignee = _staff_member(db, assignee_id) if assignee_id else None
     db.add(Task(request=req, description=description, waiting_on=waiting_on,

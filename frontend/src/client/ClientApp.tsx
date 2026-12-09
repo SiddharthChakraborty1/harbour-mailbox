@@ -10,7 +10,7 @@ export default function ClientApp() {
   useEffect(() => { refresh(); }, []);
 
   return (
-    <div className="client-app">
+    <div className={selected !== null ? "client-app has-selection" : "client-app"}>
       <section className="list">
         <button className="primary" onClick={() => setSelected("new")}>New request</button>
         {requests.length === 0 && <p className="muted">You haven't sent us anything yet.</p>}
@@ -23,6 +23,7 @@ export default function ClientApp() {
         ))}
       </section>
       <main className="detail">
+        {selected !== null && <button className="link back-link" onClick={() => setSelected(null)}>← Back to my requests</button>}
         {selected === "new" && <NewRequest onCreated={(id) => { refresh(); setSelected(id); }} />}
         {typeof selected === "number" && <ClientDetail key={selected} id={selected} onChanged={refresh} />}
         {selected === null && <p className="muted centre">Choose a request, or start a new one.</p>}

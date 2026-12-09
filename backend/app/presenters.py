@@ -14,7 +14,10 @@ from app.schemas import (
 def _states(req: Request, now: datetime) -> dict:
     is_open = req.status == RequestStatus.open
     open_tasks = [t for t in req.tasks if t.status == TaskStatus.open]
+    visible = [m for m in req.messages if m.kind != MessageKind.note]
     return {
+        # The client spoke last and nobody has replied yet.
+        "awaiting_reply": bool(is_open and visible and visible[-1].kind == MessageKind.client),
         "needs_triage": any(m.needs_triage for m in req.messages) or (is_open and req.owner_id is None),
         "overdue": bool(is_open and req.due_at and req.due_at < now),
         "unacknowledged": bool(is_open and req.owner_id and req.acknowledged_at is None),
@@ -24,7 +27,7 @@ def _states(req: Request, now: datetime) -> dict:
     }
 
 
-def staff_summary(req: Request, now: datetime) -> RequestSummaryOut:
+def staff_summary(req: Request, now: datetime, viewer_id: int) -> RequestSummaryOut:
     last = req.messages[-1] if req.messages else None
     last_client = next((m for m in reversed(req.messages) if m.kind == MessageKind.client), None)
     return RequestSummaryOut(
@@ -34,16 +37,19 @@ def staff_summary(req: Request, now: datetime) -> RequestSummaryOut:
         due_at=req.due_at, acknowledged_at=req.acknowledged_at, created_at=req.created_at,
         last_activity_at=last.created_at if last else req.created_at,
         preview=(last_client.body[:140] if last_client else ""),
+        # Open tasks a colleague handed to the person looking at the list.
+        my_tasks=[t.description for t in req.tasks
+                  if t.status == TaskStatus.open and t.assignee_id == viewer_id],
         **_states(req, now),
     )
 
 
-def staff_detail(db: Session, req: Request, now: datetime) -> RequestDetailOut:
+def staff_detail(db: Session, req: Request, now: datetime, viewer_id: int) -> RequestDetailOut:
     follow_ups = db.scalars(
         select(Request).where(Request.parent_request_id == req.id).order_by(Request.created_at)
     ).all()
     return RequestDetailOut(
-        **staff_summary(req, now).model_dump(),
+        **staff_summary(req, now, viewer_id).model_dump(),
         outcome=req.outcome,
         parent=RequestLink.model_validate(req.parent) if req.parent else None,
         follow_ups=[RequestLink.model_validate(r) for r in follow_ups],

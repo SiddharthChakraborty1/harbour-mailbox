@@ -23,8 +23,8 @@ export interface RequestSummary {
   id: number; subject: string; status: "open" | "closed"; version: number;
   client: Person; owner: Person | null; due_at: string | null; acknowledged_at: string | null;
   created_at: string; last_activity_at: string; preview: string;
-  needs_triage: boolean; overdue: boolean; unacknowledged: boolean;
-  waiting_on_client: boolean; open_tasks: number;
+  needs_triage: boolean; awaiting_reply: boolean; overdue: boolean; unacknowledged: boolean;
+  waiting_on_client: boolean; open_tasks: number; my_tasks: string[];
 }
 export interface RequestDetail extends RequestSummary {
   outcome: string | null; parent: RequestLink | null; follow_ups: RequestLink[];

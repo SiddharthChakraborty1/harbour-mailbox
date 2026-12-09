@@ -1,0 +1,22 @@
+# Render Blueprint for the API. The frontend is on Vercel (see frontend/vercel.json).
+services:
+  - type: web
+    name: harbour-mailbox-api
+    runtime: python
+    region: singapore          # same region as the Neon database
+    plan: starter              # paid instance: no sleeping, so no cold starts for reviewers
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    # Runs before each new version goes live; if a migration fails, the old version keeps serving.
+    preDeployCommand: alembic upgrade head
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.8"
+      - key: DATABASE_URL       # Neon "main" branch; set in the dashboard, never committed
+        sync: false
+      - key: JWT_SECRET
+        generateValue: true
+      - key: COOKIE_SECURE      # cookie only sent over HTTPS in production
+        value: "true"
