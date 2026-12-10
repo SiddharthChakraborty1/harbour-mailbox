@@ -51,6 +51,26 @@ def test_clients_cannot_use_staff_api_and_anonymous_users_get_nothing(login, use
     assert TestClient(app).get("/api/client/requests").status_code == 401
 
 
+def test_deferred_sections_and_compact_writes(login, users):
+    client, staff = login("elena"), login("leo")
+    rid = new_client_request(client)
+    base = f"/api/staff/requests/{rid}"
+    initial = staff.get(base, params={"compact": True}).json()
+    assert initial["unsorted_messages"] and initial["open_tasks"] == 0
+    assert {"messages", "tasks", "events"}.isdisjoint(initial)
+
+    saved = staff.post(base + "/messages?compact=true", json={"kind": "note", "body": "Internal only"})
+    assert saved.status_code == 200
+    assert {"messages", "tasks", "events"}.isdisjoint(saved.json())
+    full = staff_get(staff, rid)
+    for section, field in [("messages", "messages"), ("tasks", "tasks"), ("history", "events")]:
+        assert staff.get(f"{base}/{section}").json() == full[field]
+        assert client.get(f"{base}/{section}").status_code == 403
+        assert staff.get(f"/api/staff/requests/{rid + 1000}/{section}").status_code == 404
+    assert full["messages"][-1]["body"] == "Internal only"
+    assert "Internal only" not in client.get(f"/api/client/requests/{rid}").text
+
+
 # ---------- the workflow rules ----------
 
 def test_cannot_close_while_a_task_is_open(login, users):
@@ -159,3 +179,22 @@ def test_reply_on_closed_request_waits_for_triage_and_can_be_split(login, users)
     old = staff_get(maya, rid)
     assert old["status"] == "closed" and old["needs_triage"] is False
     assert old["follow_ups"][0]["id"] == new["id"]
+
+
+def test_dismiss_and_split_require_closed_request(login, users):
+    client, staff = login("elena"), login("maya")
+    rid = new_client_request(client)
+    base = f"/api/staff/requests/{rid}"
+    before = staff_get(staff, rid)
+    path = f"/api/staff/messages/{before['messages'][0]['id']}/triage"
+    for decision in ("no_action", "new_request"):
+        rejected = staff.post(path, json={"decision": decision, "subject": "Follow-up"})
+        assert rejected.status_code == 400 and "closed" in rejected.json()["detail"]
+    assert staff_get(staff, rid) == before
+    assert staff.post(path, json={"decision": "same_request"}).status_code == 200
+    assert staff.post(base + "/close", json={"version": before["version"], "outcome": "Answered"}).status_code == 200
+
+    client.post(f"/api/client/requests/{rid}/messages", json={"body": "Thank you"})
+    msg_id = staff_get(staff, rid)["messages"][-1]["id"]
+    dismissed = staff.post(f"/api/staff/messages/{msg_id}/triage", json={"decision": "no_action"}).json()
+    assert dismissed["status"] == "closed" and dismissed["unsorted_messages"] is False

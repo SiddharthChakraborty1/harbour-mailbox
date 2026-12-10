@@ -1,7 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useEffect, useState } from "react";
 import { api, ApiError, formatTime } from "../api";
-import type { HistoryEvent, Message, Person, RequestDetail as Detail, User } from "../types";
+import type { HistoryEvent, Message, Task, Person, RequestDetail as Detail, User } from "../types";
 import { nextStep } from "./nextStep";
+import { DeferredSection, LoadError, Spinner, useResource } from "../loading";
+import Avatar from "../Avatar";
 
 interface Props {
   id: number;
@@ -13,25 +15,42 @@ interface Props {
 }
 
 export default function RequestDetail({ id, me, staff, onChanged, onOpen, onBack }: Props) {
-  const [r, setR] = useState<Detail | null>(null);
+  const base = `/staff/requests/${id}`;
+  const overview = useResource<Detail>(base + "?compact=true");
+  const r = overview.data;
+  const [sections, setSections] = useState({ messages: 0, tasks: 0, history: 0 });
+  const conversation = useResource<Message[]>(base + "/messages", true, sections.messages);
+  const mounted = useRef(false);
+  useEffect(() => { mounted.current = true; return () => { mounted.current = false; }; }, []);
   const [error, setError] = useState<{ message: string; stale: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
   // Set when I finish a task a colleague gave me on a request I don't own.
   const [finishedMyTask, setFinishedMyTask] = useState(false);
   const [closing, setClosing] = useState(false);
 
-  const load = () => api<Detail>(`/staff/requests/${id}`).then(setR).then(() => setError(null));
-  useEffect(() => { load(); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
+  function reload() {
+    setError(null);
+    overview.retry();
+    setSections((v) => ({ messages: v.messages + 1, tasks: v.tasks + 1, history: v.history + 1 }));
+  }
 
   /** Run an action that returns the updated request; show its error if it fails. */
   async function act(path: string, body: unknown, method = "POST"): Promise<boolean> {
     setBusy(true);
     setError(null);
     try {
-      const updated = await api<Detail>(path, { method, body });
+      const updated = await api<Detail>(path + "?compact=true", { method, body });
       onChanged();
+      if (!mounted.current) return true;
       if (updated.id !== id) onOpen(updated.id); // a split opens the new request
-      else setR(updated);
+      else {
+        overview.replace(updated);
+        setSections((v) => ({
+          history: v.history + 1,
+          tasks: v.tasks + Number(path.includes("/tasks")),
+          messages: v.messages + Number(path.includes("/messages")),
+        }));
+      }
       return true;
     } catch (e) {
       const err = e as ApiError;
@@ -42,8 +61,9 @@ export default function RequestDetail({ id, me, staff, onChanged, onOpen, onBack
     }
   }
 
-  if (!r) return <p className="muted">Loading…</p>;
-  const base = `/staff/requests/${r.id}`;
+  if (!r) return overview.error
+    ? <LoadError message={overview.error} retry={overview.retry} />
+    : <Spinner>Loading request…</Spinner>;
   const isOpen = r.status === "open";
   const handedBack = finishedMyTask && r.my_tasks.length === 0 && r.owner !== null && r.owner.id !== me.id;
   const step = handedBack
@@ -79,15 +99,14 @@ export default function RequestDetail({ id, me, staff, onChanged, onOpen, onBack
           <div className="next-label">Next step</div>
           <strong>{step.title}</strong>
           <div className="small">{step.detail}</div>
+          {readyToClose && <CloseInline r={r} busy={busy} act={act} base={base} />}
         </div>
         {isOpen && r.owner?.id === me.id && r.unacknowledged && (
           <button className="primary" disabled={busy}
                   onClick={() => act(`${base}/acknowledge`, { version: r.version })}>Got it</button>
         )}
         {handedBack && <button className="primary" onClick={onBack}>Back to my work</button>}
-        {readyToClose && (
-          <button className="cta-primary" onClick={() => document.getElementById("outcome")?.focus()}>✓ Close request</button>
-        )}
+
         {isOpen && !r.owner && (
           <button className="primary" disabled={busy}
                   onClick={() => act(`${base}/assign`, { owner_id: me.id, reason: null, version: r.version })}>
@@ -96,29 +115,39 @@ export default function RequestDetail({ id, me, staff, onChanged, onOpen, onBack
         )}
       </div>
 
+      {busy && <Spinner>Saving changes…</Spinner>}
+      {overview.pending && <Spinner>Refreshing request…</Spinner>}
+      {overview.error && <LoadError message={overview.error} retry={overview.retry} />}
       {error && (
-        <div className="error-box">
+        <div className="error-box" role="alert">
           {error.message}
-          {error.stale && <button className="link" onClick={load}>Reload</button>}
+          {error.stale && <button className="link" onClick={reload}>Reload</button>}
         </div>
       )}
-      {isOpen && (closing || readyToClose) && (
-        <CloseBox r={r} busy={busy} act={act} base={base} onCancel={readyToClose ? undefined : () => setClosing(false)} />
+      {isOpen && closing && !readyToClose && (
+        <CloseInline r={r} busy={busy} act={act} base={base} onCancel={() => setClosing(false)} />
       )}
       {!isOpen && <div className="outcome"><strong>Outcome:</strong> {r.outcome}</div>}
 
       <div className="detail-grid">
         <section className="stack conversation-panel">
-          <Conversation r={r} me={me} staff={staff} busy={busy} act={act} />
+          <h3 className="panel-title">Conversation with {r.client.name}</h3>
+          {conversation.pending && <Spinner>Loading conversation…</Spinner>}
+          {conversation.error && <LoadError message={conversation.error} retry={conversation.retry} />}
+          {conversation.data && <Conversation messages={conversation.data} r={r} me={me} staff={staff} busy={busy} act={act} />}
           <Composer busy={busy} act={act} base={base} client={r.client.name.split(" ")[0]}
                     otherOwner={r.owner && r.owner.id !== me.id ? r.owner.name.split(" ")[0] : null} />
         </section>
         <aside className="stack request-panel">
           <div className="panel-title">Request details</div>
           {isOpen && <Ownership r={r} me={me} staff={staff} busy={busy} act={act} base={base} />}
-          {isOpen && <Tasks r={r} staff={staff} busy={busy} act={act} base={base}
-                            onDone={(assigneeId) => assigneeId === me.id && setFinishedMyTask(true)} />}
-          <History events={r.events} />
+          {isOpen && <DeferredSection<Task[]> title={`Tasks (${r.open_tasks} open)`} path={base + "/tasks"} revision={sections.tasks}>
+            {(tasks) => <Tasks tasks={tasks} r={r} me={me} staff={staff} busy={busy} act={act} base={base}
+                               onDone={(assigneeId) => assigneeId === me.id && setFinishedMyTask(true)} />}
+          </DeferredSection>}
+          <DeferredSection<HistoryEvent[]> title="History" path={base + "/history"} revision={sections.history}>
+            {(events) => <History events={events} />}
+          </DeferredSection>
         </aside>
       </div>
     </div>
@@ -183,19 +212,21 @@ function Ownership({ r, me, staff, busy, act, base }: Part & { me: User; staff: 
   );
 }
 
-function Conversation({ r, me, staff, busy, act }: Omit<Part, "base"> & { me: User; staff: Person[] }) {
+function Conversation({ messages, r, me, staff, busy, act }: Omit<Part, "base"> & { messages: Message[]; me: User; staff: Person[] }) {
   return (
     <div className="stack">
-      <div className="panel-title">Conversation with {r.client.name}</div>
-      {r.messages.map((m) => (
+      {messages.map((m) => (
         <div key={m.id} className={`msg ${m.kind === "note" ? "note" : m.kind === "reply" ? "mine" : "theirs"}${m.needs_triage ? " needs" : ""}`}>
-          <div className="small muted">
-            {m.kind === "note" ? "Internal note, never shown to the client · " : ""}
-            {m.kind === "client" ? `${m.author.name} (client)` : m.kind === "reply" ? `${m.author.name} (Harbour)` : m.author.name}
-            {" · "}{formatTime(m.created_at)}
+          <div className="msg-head">
+            <Avatar name={m.author.name} size={28} />
+            <span className="msg-from">{m.author.name}</span>
+            <span className="muted small">
+              {m.kind === "client" ? "client" : m.kind === "reply" ? "Harbour" : "🔒 private note, never shown to the client"}
+            </span>
+            <span className="muted small msg-time">{formatTime(m.created_at)}</span>
           </div>
           <div className="body">{m.body}</div>
-          {m.kind === "client" && (m.needs_triage || r.status === "open") && (
+          {m.kind === "client" && (m.needs_triage || r.status === "closed") && (
             <Triage m={m} r={r} me={me} staff={staff} busy={busy} act={act} />
           )}
         </div>
@@ -210,6 +241,11 @@ function Triage({ m, r, me, staff, busy, act }: { m: Message; r: Detail; me: Use
   const [ownerId, setOwnerId] = useState<number>(me.id);
   const path = `/staff/messages/${m.id}/triage`;
 
+  if (r.status === "open") {
+    return <div className="triage">
+      <button disabled={busy} onClick={() => act(path, { decision: "same_request" })}>Keep on this request</button>
+    </div>;
+  }
   if (!m.needs_triage && !splitting) {
     return <button className="link small subtle" onClick={() => setSplitting(true)}>Is this a new question? Move it to a new request</button>;
   }
@@ -220,7 +256,7 @@ function Triage({ m, r, me, staff, busy, act }: { m: Message; r: Detail; me: Use
           <span className="small"><strong>Sort this message:</strong></span>
           <button disabled={busy} onClick={() => act(path, { decision: "no_action" })}>No action needed</button>
           <button disabled={busy} onClick={() => act(path, { decision: "same_request" })}>
-            {r.status === "closed" ? "Reopen this request" : "Keep on this request"}
+            Reopen this request
           </button>
           <button disabled={busy} onClick={() => setSplitting(true)}>It's a new request…</button>
         </>
@@ -240,7 +276,7 @@ function Triage({ m, r, me, staff, busy, act }: { m: Message; r: Detail; me: Use
   );
 }
 
-function Tasks({ r, staff, busy, act, base, onDone }: Part & { staff: Person[]; onDone: (assigneeId: number | null) => void }) {
+function Tasks({ tasks, r, me, staff, busy, act, base, onDone }: Part & { tasks: Task[]; me: User; staff: Person[]; onDone: (assigneeId: number | null) => void }) {
   const [description, setDescription] = useState("");
   const [waitingOn, setWaitingOn] = useState<"us" | "client">("us");
   const [assignee, setAssignee] = useState<number | "">("");
@@ -248,7 +284,8 @@ function Tasks({ r, staff, busy, act, base, onDone }: Part & { staff: Person[]; 
   const [cancelReason, setCancelReason] = useState("");
 
   async function add() {
-    if (await act(`${base}/tasks`, { description, waiting_on: waitingOn, assignee_id: assignee || null })) {
+    if (await act(`${base}/tasks`, { description: description.trim(), waiting_on: waitingOn,
+                                      assignee_id: waitingOn === "us" && assignee ? assignee : null })) {
       setDescription("");
       setAssignee("");
     }
@@ -256,10 +293,15 @@ function Tasks({ r, staff, busy, act, base, onDone }: Part & { staff: Person[]; 
 
   return (
     <div className="card stack">
-      <div><h3>Tasks</h3><p className="muted small">What must happen before this can be closed.</p></div>
-      {!r.owner && <p className="muted small">Assign a request owner first.</p>}
-      {r.owner && r.tasks.length === 0 && <p className="muted small">No open tasks.</p>}
-      {r.tasks.map((t) => (
+      <p className="muted small">What must happen before this can be closed.</p>
+      {!r.owner && <div className="stack">
+        <p className="muted small">A request needs an owner before you can add tasks.</p>
+        <button disabled={busy} onClick={() => act(`${base}/assign`, { owner_id: me.id, version: r.version })}>
+          Take ownership to add tasks
+        </button>
+      </div>}
+      {r.owner && tasks.length === 0 && <p className="muted small">No open tasks.</p>}
+      {tasks.map((t) => (
         <div key={t.id} className={`task ${t.status}`}>
           <span className="grow">
             {t.description}
@@ -288,20 +330,26 @@ function Tasks({ r, staff, busy, act, base, onDone }: Part & { staff: Person[]; 
           {t.status === "done" && <span className="chip green">Done</span>}
         </div>
       ))}
-      {r.owner && <div className="row-inline">
-        <input placeholder="e.g. Signed form" value={description} onChange={(e) => setDescription(e.target.value)} className="grow" />
-        <select value={waitingOn} onChange={(e) => setWaitingOn(e.target.value as "us" | "client")}>
-          <option value="us">Harbour does it</option>
-          <option value="client">Client sends it</option>
-        </select>
-        {waitingOn === "us" && (
-          <select value={assignee} onChange={(e) => setAssignee(e.target.value ? Number(e.target.value) : "")}>
-            <option value="">The owner</option>
-            {staff.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+      {r.owner && <form className="stack" onSubmit={(e) => { e.preventDefault(); if (!busy && description.trim()) void add(); }}>
+        <label>Task description
+          <input placeholder="e.g. Signed form" required maxLength={300} value={description} onChange={(e) => setDescription(e.target.value)} />
+        </label>
+        <label>Who needs to act?
+          <select value={waitingOn} onChange={(e) => setWaitingOn(e.target.value as "us" | "client")}>
+            <option value="us">Harbour does it</option>
+            <option value="client">Client sends it</option>
           </select>
+        </label>
+        {waitingOn === "us" && (
+          <label>Assigned to
+            <select value={assignee} onChange={(e) => setAssignee(e.target.value ? Number(e.target.value) : "")}>
+              <option value="">The owner</option>
+              {staff.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+            </select>
+          </label>
         )}
-        <button disabled={busy || !description.trim()} onClick={add}>Add</button>
-      </div>}
+        <button className="primary" type="submit" disabled={busy || !description.trim()}>Add task</button>
+      </form>}
     </div>
   );
 }
@@ -333,27 +381,29 @@ function Composer({ busy, act, base, client, otherOwner }: { busy: boolean; act:
   );
 }
 
-function CloseBox({ r, busy, act, base, onCancel }: Part & { onCancel?: () => void }) {
+/** One row: outcome + Close. Shows what blocks closing instead, if anything does. */
+function CloseInline({ r, busy, act, base, onCancel }: Part & { onCancel?: () => void }) {
   const [outcome, setOutcome] = useState("");
-  const box = useRef<HTMLDivElement>(null);
-  // It appears when the last task is done, possibly off-screen: bring it into view.
-  useEffect(() => { box.current?.scrollIntoView({ behavior: "smooth", block: "nearest" }); }, []);
   const blockers = [
     r.open_tasks > 0 && `${r.open_tasks} task${r.open_tasks > 1 ? "s" : ""} still open`,
-    r.messages.some((m) => m.needs_triage) && "a client message still needs sorting",
+    r.unsorted_messages && "a client message still needs sorting",
   ].filter(Boolean) as string[];
-  return (
-    <div ref={box} className="card stack close-box">
-      <div><h3>Close this request</h3><p className="muted small">Close when the client's need is met, not just when you've replied.</p></div>
-      {blockers.length > 0
-        ? <p className="muted small">Can't close yet: {blockers.join(", ")}.</p>
-        : null}
-      <textarea id="outcome" rows={2} value={outcome} onChange={(e) => setOutcome(e.target.value)} placeholder="What was achieved? e.g. Signed form received" />
-      <div>
-        <button disabled={busy || !outcome.trim() || blockers.length > 0}
-                onClick={() => act(`${base}/close`, { outcome, version: r.version })}>Close request</button>
-        {onCancel && <button className="link" onClick={onCancel}>Not yet</button>}
+
+  if (blockers.length > 0) {
+    return (
+      <div className="close-inline blocked small">
+        <span>Can't close yet: {blockers.join(", ")}.</span>
+        {onCancel && <button className="link" onClick={onCancel}>OK</button>}
       </div>
+    );
+  }
+  return (
+    <div className="close-inline">
+      <input id="outcome" value={outcome} onChange={(e) => setOutcome(e.target.value)} autoFocus={!!onCancel}
+             placeholder="What was achieved? e.g. Signed form received" />
+      <button className="cta-primary" disabled={busy || !outcome.trim()}
+              onClick={() => act(`${base}/close`, { outcome, version: r.version })}>Close request</button>
+      {onCancel && <button className="link" onClick={onCancel}>Cancel</button>}
     </div>
   );
 }
@@ -378,9 +428,7 @@ const DESCRIBE: Record<string, (e: HistoryEvent) => string> = {
 
 function History({ events }: { events: HistoryEvent[] }) {
   return (
-    <details className="card">
-      <summary>History ({events.length})</summary>
-      <ul className="history">
+      <ul className="history" aria-label="Request history" tabIndex={0}>
         {events.map((e) => (
           <li key={e.id}>
             <span className="muted small">{formatTime(e.created_at)}</span>{" "}
@@ -388,7 +436,6 @@ function History({ events }: { events: HistoryEvent[] }) {
           </li>
         ))}
       </ul>
-    </details>
   );
 }
 

@@ -11,20 +11,20 @@ export function nextStep(r: RequestSummary, meId: number): NextStep {
   if (r.status === "closed") {
     return r.needs_triage
       ? { tone: "blue", title: `New message from ${client} on a closed request`,
-          detail: "Read it below and decide: no action, reopen this request, or start a new one." }
+          detail: "Review the message below to leave this request closed, reopen it, or start a new request." }
       : { tone: "grey", title: "Closed", detail: "Nothing to do." };
   }
   if (!r.owner) {
     return { tone: "blue", title: "New request: no owner yet",
-             detail: "Read it, then take it yourself or assign an owner." };
+             detail: "Read the conversation, then take the request or assign an owner." };
   }
   if (r.needs_triage) {
     return { tone: "blue", title: `New message from ${client} to sort`,
-             detail: "Decide below whether it's part of this request or something new." };
+             detail: "Review the message below and choose Keep on this request." };
   }
   if (r.my_tasks.length > 0 && r.owner.id !== meId) {
     return { tone: "amber", title: `Task for you: ${r.my_tasks.join(", ")}`,
-             detail: `${owner} owns this request and needs this from you. Mark it done on the right when it's finished.` };
+             detail: `${owner} owns this request and needs this from you. Open Tasks to mark it done when you finish.` };
   }
   if (r.overdue) {
     return { tone: "red", title: "Overdue: the promised date has passed",
@@ -49,5 +49,5 @@ export function nextStep(r: RequestSummary, meId: number): NextStep {
              detail: "See Tasks in the request details." };
   }
   return { tone: "green", title: "Ready to close?",
-           detail: "If the client's need is met, write what was achieved below and close it." };
+           detail: "If the client's need is met, say what was achieved and close it." };
 }

@@ -7,12 +7,13 @@ export class ApiError extends Error {
 }
 
 /** Call the backend. Throws ApiError with the server's message on failure. */
-export async function api<T>(path: string, options: { method?: string; body?: unknown } = {}): Promise<T> {
+export async function api<T>(path: string, options: { method?: string; body?: unknown; signal?: AbortSignal } = {}): Promise<T> {
   const res = await fetch(`/api${path}`, {
     method: options.method ?? (options.body !== undefined ? "POST" : "GET"),
     headers: options.body !== undefined ? { "Content-Type": "application/json" } : undefined,
     body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
     credentials: "same-origin",
+    signal: options.signal,
   });
   if (res.status === 204) return undefined as T;
   const data = await res.json().catch(() => null);
@@ -35,3 +36,18 @@ export function formatTime(iso: string | null): string {
     weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit",
   });
 }
+
+/** Inbox-style time: "14:05" today, "Tue" this week, otherwise "9 Dec". */
+export function shortTime(iso: string): string {
+  const d = new Date(iso);
+  const now = new Date();
+  if (d.toDateString() === now.toDateString()) {
+    return d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  }
+  const days = (now.getTime() - d.getTime()) / 86_400_000;
+  if (days >= 0 && days < 6) return d.toLocaleDateString("en-GB", { weekday: "short" });
+  return d.toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+}
+
+/** On wide screens the reading pane is visible, so open the first item instead of leaving it empty. */
+export const isWide = () => window.matchMedia("(min-width: 821px)").matches;

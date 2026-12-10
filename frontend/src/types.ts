@@ -28,7 +28,7 @@ export interface RequestSummary {
 }
 export interface RequestDetail extends RequestSummary {
   outcome: string | null; parent: RequestLink | null; follow_ups: RequestLink[];
-  messages: Message[]; tasks: Task[]; events: HistoryEvent[];
+  unsorted_messages: boolean;
 }
 export interface Counts { triage: number; mine: number; all: number }
 

@@ -145,10 +145,14 @@ class RequestSummaryOut(BaseModel):
     my_tasks: list[str]
 
 
-class RequestDetailOut(RequestSummaryOut):
+class RequestOverviewOut(RequestSummaryOut):
+    unsorted_messages: bool
     outcome: str | None
     parent: RequestLink | None
     follow_ups: list[RequestLink]
+
+
+class RequestDetailOut(RequestOverviewOut):
     messages: list[MessageOut]
     tasks: list[TaskOut]
     events: list[EventOut]

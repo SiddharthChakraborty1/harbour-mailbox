@@ -171,14 +171,16 @@ def add_staff_message(db: Session, actor: User, request_id: int, kind: str, body
 def triage(db: Session, actor: User, message_id: int, decision: str,
            subject: str | None, owner_id: int | None) -> int:
     """Decide what an unsorted client message is. Returns the request to show next."""
-    msg = db.get(Message, message_id)
+    # Two staff can triage the same message or reopen its request at once.
+    # Read both decisions' inputs under locks held until the action commits.
+    msg = db.get(Message, message_id, with_for_update=True)
     if msg is None or msg.kind != MessageKind.client:
         raise NotFound("Message not found")
-    # Splitting is allowed on any client message (an owner may spot a new ask
-    # inside an active request); the other two only apply to unsorted ones.
+    req = db.get(Request, msg.request_id, with_for_update=True)
+    if decision in ("new_request", "no_action") and req.status != RequestStatus.closed:
+        raise DomainError("Moving or dismissing a message requires a closed request")
     if decision != "new_request" and not msg.needs_triage:
         raise DomainError("This message has already been sorted")
-    req = msg.request
 
     if decision == "no_action":
         msg.needs_triage = False

@@ -1,12 +1,11 @@
 from fastapi import APIRouter, Depends
-from sqlalchemy import select
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm import Session
 
 from app import services
 from app.db import get_db
 from app.deps import client_user
 from app.models import Request, User
-from app.presenters import client_detail, client_summary
+from app.presenters import client_detail, client_summary, client_summary_query
 from app.schemas import ClientMessageIn, ClientRequestDetailOut, ClientRequestIn, ClientRequestOut
 
 router = APIRouter(prefix="/client", tags=["client"])
@@ -14,12 +13,11 @@ router = APIRouter(prefix="/client", tags=["client"])
 
 @router.get("/requests", response_model=list[ClientRequestOut])
 def my_requests(db: Session = Depends(get_db), user: User = Depends(client_user)):
-    reqs = db.scalars(
-        select(Request).where(Request.client_id == user.id)
-        .options(selectinload(Request.owner), selectinload(Request.messages))
+    rows = db.execute(
+        client_summary_query().where(Request.client_id == user.id)
         .order_by(Request.created_at.desc())
     ).all()
-    return sorted((client_summary(r) for r in reqs), key=lambda s: s.last_activity_at, reverse=True)
+    return sorted((client_summary(req, last_activity) for req, last_activity in rows), key=lambda s: s.last_activity_at, reverse=True)
 
 
 @router.get("/requests/{request_id}", response_model=ClientRequestDetailOut)

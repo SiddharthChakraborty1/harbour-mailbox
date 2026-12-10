@@ -1,61 +1,69 @@
 """Turn database rows into API responses, including the worked-out states."""
 from datetime import datetime
 
-from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy import exists, func, select
+from sqlalchemy.dialects.postgresql import aggregate_order_by
+from sqlalchemy.orm import Session, joinedload
 
-from app.models import Message, MessageKind, Request, RequestStatus, TaskStatus, WaitingOn
+from app.models import Message, MessageKind, Request, RequestStatus, Task, TaskStatus, WaitingOn
 from app.schemas import (
-    ClientMessageOut, ClientRequestDetailOut, ClientRequestOut, EventOut, MessageOut, PersonOut,
-    RequestDetailOut, RequestLink, RequestSummaryOut, TaskOut,
+    ClientMessageOut, ClientRequestDetailOut, ClientRequestOut, PersonOut,
+    RequestOverviewOut, RequestLink, RequestSummaryOut,
 )
 
 
-def _states(req: Request, now: datetime) -> dict:
+def staff_summary_query(viewer_id: int):
+    # Project just the values the inbox displays. Message bodies, task rows
+    # and audit events are fetched only by their respective detail routes.
+    def latest_message(column, *conditions):
+        return (select(column).where(Message.request_id == Request.id, *conditions)
+                .order_by(Message.created_at.desc(), Message.id.desc()).limit(1).scalar_subquery())
+
+    def open_tasks(column, *conditions):
+        return (select(column).where(Task.request_id == Request.id, Task.status == TaskStatus.open,
+                                     *conditions).scalar_subquery())
+
+    return select(
+        Request,
+        latest_message(Message.created_at).label("last_activity"),
+        latest_message(func.substr(Message.body, 1, 140), Message.kind == MessageKind.client).label("preview"),
+        latest_message(Message.kind, Message.kind != MessageKind.note).label("last_visible_kind"),
+        exists().where(Message.request_id == Request.id, Message.needs_triage.is_(True)).label("unsorted"),
+        open_tasks(func.count(Task.id)).label("open_tasks"),
+        open_tasks(func.count(Task.id), Task.waiting_on == WaitingOn.us).label("team_tasks"),
+        open_tasks(func.array_agg(aggregate_order_by(Task.description, Task.created_at, Task.id)),
+                   Task.assignee_id == viewer_id).label("my_tasks"),
+    ).options(joinedload(Request.client), joinedload(Request.owner))
+
+
+def staff_summary(row, now: datetime) -> RequestSummaryOut:
+    req = row[0]
     is_open = req.status == RequestStatus.open
-    open_tasks = [t for t in req.tasks if t.status == TaskStatus.open]
-    visible = [m for m in req.messages if m.kind != MessageKind.note]
-    return {
-        # The client spoke last and nobody has replied yet.
-        "awaiting_reply": bool(is_open and visible and visible[-1].kind == MessageKind.client),
-        "needs_triage": any(m.needs_triage for m in req.messages) or (is_open and req.owner_id is None),
-        "overdue": bool(is_open and req.due_at and req.due_at < now),
-        "unacknowledged": bool(is_open and req.owner_id and req.acknowledged_at is None),
-        "waiting_on_client": bool(is_open and open_tasks
-                                  and all(t.waiting_on == WaitingOn.client for t in open_tasks)),
-        "open_tasks": len(open_tasks),
-    }
-
-
-def staff_summary(req: Request, now: datetime, viewer_id: int) -> RequestSummaryOut:
-    last = req.messages[-1] if req.messages else None
-    last_client = next((m for m in reversed(req.messages) if m.kind == MessageKind.client), None)
     return RequestSummaryOut(
         id=req.id, subject=req.subject, status=req.status, version=req.version,
         client=PersonOut.model_validate(req.client),
         owner=PersonOut.model_validate(req.owner) if req.owner else None,
         due_at=req.due_at, acknowledged_at=req.acknowledged_at, created_at=req.created_at,
-        last_activity_at=last.created_at if last else req.created_at,
-        preview=(last_client.body[:140] if last_client else ""),
-        # Open tasks a colleague handed to the person looking at the list.
-        my_tasks=[t.description for t in req.tasks
-                  if t.status == TaskStatus.open and t.assignee_id == viewer_id],
-        **_states(req, now),
+        last_activity_at=row.last_activity or req.created_at, preview=row.preview or "",
+        my_tasks=row.my_tasks or [], open_tasks=row.open_tasks,
+        awaiting_reply=is_open and row.last_visible_kind == MessageKind.client,
+        needs_triage=row.unsorted or (is_open and req.owner_id is None),
+        overdue=bool(is_open and req.due_at and req.due_at < now),
+        unacknowledged=is_open and req.owner_id is not None and req.acknowledged_at is None,
+        waiting_on_client=is_open and row.open_tasks > 0 and row.team_tasks == 0,
     )
 
 
-def staff_detail(db: Session, req: Request, now: datetime, viewer_id: int) -> RequestDetailOut:
+def staff_overview(db: Session, row, now: datetime) -> RequestOverviewOut:
+    req = row[0]
     follow_ups = db.scalars(
         select(Request).where(Request.parent_request_id == req.id).order_by(Request.created_at)
     ).all()
-    return RequestDetailOut(
-        **staff_summary(req, now, viewer_id).model_dump(),
+    return RequestOverviewOut(
+        **staff_summary(row, now).model_dump(), unsorted_messages=row.unsorted,
         outcome=req.outcome,
         parent=RequestLink.model_validate(req.parent) if req.parent else None,
         follow_ups=[RequestLink.model_validate(r) for r in follow_ups],
-        messages=[MessageOut.model_validate(m) for m in req.messages],
-        tasks=[TaskOut.model_validate(t) for t in req.tasks],
-        events=[EventOut.model_validate(e) for e in req.events],
     )
 
 
@@ -67,17 +75,23 @@ def _client_status_label(req: Request) -> str:
     return f"With {req.owner.name}"
 
 
-def client_summary(req: Request) -> ClientRequestOut:
+def client_summary_query():
+    last_activity = (select(func.max(Message.created_at))
+                     .where(Message.request_id == Request.id, Message.kind != MessageKind.note)
+                     .scalar_subquery())
+    return select(Request, last_activity).options(joinedload(Request.owner))
+
+
+def client_summary(req: Request, last_activity: datetime | None) -> ClientRequestOut:
     # Only client-visible messages count, so a staff note doesn't even move
     # the "last activity" time the client sees.
-    visible = [m for m in req.messages if m.kind != MessageKind.note]
     return ClientRequestOut(
         id=req.id, subject=req.subject, status=req.status,
         status_label=_client_status_label(req),
         owner_name=req.owner.name if req.owner else None,
         due_at=req.due_at if req.status == RequestStatus.open else None,
         created_at=req.created_at,
-        last_activity_at=visible[-1].created_at if visible else req.created_at,
+        last_activity_at=last_activity or req.created_at,
     )
 
 
@@ -86,10 +100,10 @@ def client_detail(db: Session, req: Request) -> ClientRequestDetailOut:
     messages = db.scalars(
         select(Message)
         .where(Message.request_id == req.id, Message.kind != MessageKind.note)
-        .order_by(Message.created_at)
+        .options(joinedload(Message.author)).order_by(Message.created_at, Message.id)
     ).all()
     return ClientRequestDetailOut(
-        **client_summary(req).model_dump(),
+        **client_summary(req, messages[-1].created_at if messages else None).model_dump(),
         messages=[
             ClientMessageOut(
                 id=m.id, body=m.body, created_at=m.created_at,
