@@ -3,35 +3,29 @@
 # 8. Testing, user feedback and AI use
 
 ## Automated tests (`backend/tests`)
-21 tests (41 cases, as some run over many examples) against a real Postgres database:
-- notes never reach a client; clients can't see or write to each other's requests; role checks
-- closing rules (open tasks, unsorted messages, outcome required)
-- reassignment needs a reason and is recorded; "Got it" rules; stale versions get 409
-- triage rules per request state; splitting; a reply on a closed request waits for triage
-- tasks for colleagues appear in their work; tasks need an owner
-- redaction of personal data; the exact payload sent to the AI provider; the acknowledgement rule
+21 tests (41 cases) against a real Postgres database, covering: notes never reaching clients; client isolation and roles; closing rules (open tasks, unsorted messages, outcome); reassignment reasons and history; "Got it" rules; stale versions (409); triage rules per request state and splitting; replies on closed requests waiting for triage; colleague tasks in their work; tasks needing an owner; redaction of personal data; the exact AI payload sent; the acknowledgement rule.
 
 ## Browser and edge-case runs (Playwright)
-Run against a local copy of the full stack, with the AI provider replaced by a fake:
-- **End-to-end flows** as different staff and clients: T1, T2, T3, T5 and the AI label, reassignment, non-owner replies, tasks for colleagues, client isolation. No console errors or failed API calls.
-- **46 API edge cases:** blank and over-long input, unknown users, double "Got it", tasks on closed requests, notes and missing messages sent to triage, **two simultaneous closes** (one succeeds, one history entry) and **two simultaneous splits** (one new request).
-- **Desktop (1440px) and mobile (390px):** full flows with no sideways scrolling; a double-clicked Send creates one reply; HTML in messages shows as text; a 200-character word wraps; two people editing the same request see "Someone else changed" with Reload; the server going down shows a clear message.
-- **Bugs this found and fixed:** clicking the current folder didn't refresh it; a vague "Something went wrong (500)" when the server was unreachable; earlier, a UI offering actions the server rejected, and an AI rule too strict for a real thank-you.
+On a local copy of the full stack, with a fake AI provider:
+- **End-to-end flows** as different staff and clients (T1, T2, T3, T5, AI labels, reassignment, non-owner replies, colleague tasks, client isolation): no console errors or failed API calls.
+- **46 API edge cases:** blank and over-long input, unknown users, double "Got it", tasks on closed requests, triage of notes and missing messages, **two simultaneous closes** (one succeeds, one history entry) and **two simultaneous splits** (one new request).
+- **Desktop (1440px) and mobile (390px):** full flows without sideways scrolling; a double-clicked Send makes one reply; HTML shows as text; a 200-character word wraps; concurrent edits show "Someone else changed" with Reload; a server outage shows a clear message.
+- **Bugs found and fixed:** the current folder didn't refresh on click; a vague error when the server was unreachable; a UI offering actions the server rejected; an AI rule too strict for real thank-yous; on mobile, the conversation squeezed into a narrow column (found on the live site; my mobile check had only looked for sideways scrolling, and now also measures widths).
 
-## User test: status
-**Not done with a fresh user.** The brief asks for someone to attempt a realistic task without a walkthrough; I ran out of time to organise that session, and I'm not going to present my own clicking as user feedback.
+## User test: not done
+The brief asks for someone to attempt a realistic task without a walkthrough. I ran out of time to organise it, and I won't present my own clicking as user feedback.
 
-What I have instead, clearly **not** a substitute:
-- **My own reviews of the running app** (I built it, so I'm the least representative user). These led to: the next-step banner, plain labels, the inbox layout, moving "Close request" out of the side panel, tasks open by default, clearer empty states, chat alignment, and tasks needing an owner.
-- **Assumptions still to verify with a real user:** that "Got it" is understood without explanation; that people find "New & unsorted" before "My work"; that the split action is discoverable; that the AI label is read as a hint, not an instruction.
+**Not a substitute, but what exists:** my own reviews of the running app (as the builder, the least representative user), which led to the next-step banner, plain labels, the inbox layout, a visible Close request, tasks open by default, clearer empty states, chat alignment and tasks needing an owner.
 
-**How the session would run:** a non-technical person, no walkthrough. Task: *"You're Maya. Make sure nothing urgent is missed this morning, then finish Sam's application request."* Record what they click, where they hesitate and what they say, kept separate from my interpretation; then fix the top two or three issues.
+**Assumptions to verify:** "Got it" is understood unexplained; people find New & unsorted before My work; the split action is discoverable; the AI label reads as a hint, not an instruction.
 
-## How AI was used to build this, and how I checked it
-- **Tools:** Claude (planning, most of the code, testing) and ChatGPT (the AI classification feature, the faster inbox query, the split rule).
-- **What I decided:** the problem and scope, every decision in [2](2-decisions.md), and what to cut. Several came from my review of the running app (above).
-- **How output was checked:** the tests and browser runs above; `alembic check` to confirm migrations match the models; upgrade and downgrade tested with data present; health, login, cookie flags, roles and all inbox views checked against the live site.
-- **Where AI was wrong and I corrected it:** an unsupported claim that Harbour's work mostly arrives by phone (not in the brief); a check that showed actions the server rejected; wording that confused "no request open" with "no open requests".
+**Planned session:** a non-technical person, no walkthrough, told *"You're Maya. Make sure nothing urgent is missed this morning, then finish Sam's application request."* Record clicks, hesitations and quotes separately from my interpretation; fix the top two or three issues.
+
+## How AI was used and checked
+- **Tools:** Claude (planning, most code, testing); ChatGPT (AI classification, the faster inbox query, the split rule).
+- **I decided** the problem, scope, every decision in [2](2-decisions.md) and what to cut; several came from my reviews above.
+- **Checks:** the tests and runs above; `alembic check` (migrations match the models); upgrade and downgrade with data present; health, login, cookie flags, roles, inbox views, AI labels and mobile layout checked on the live site.
+- **AI mistakes corrected:** an unsupported claim that Harbour's work arrives mostly by phone (not in the brief); a check that showed actions the server rejected; "no request open" confused with "no open requests"; the mobile layout bug above.
 
 ---
 [← 7. Rollout and measures](7-rollout-and-measures.md) · [Overview](../README.md) · [9. Gaps and next →](9-gaps-and-next.md)

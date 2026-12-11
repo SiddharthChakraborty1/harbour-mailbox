@@ -225,3 +225,5 @@ __marimo__/
 backend/db_check.bat
 backend/db_check.log
 backend/db_check.py
+backend/seed_prod.bat
+backend/seed_prod.log
