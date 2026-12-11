@@ -221,3 +221,7 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+backend/db_check.bat
+backend/db_check.log
+backend/db_check.py

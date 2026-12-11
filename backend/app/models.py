@@ -42,6 +42,15 @@ class TaskStatus(str, enum.Enum):
     cancelled = "cancelled"
 
 
+class TriageLabel(str, enum.Enum):
+    pending = "pending"
+    requires_attention = "requires_attention"
+    no_action_needed = "no_action_needed"
+    needs_review = "needs_review"
+    skipped = "skipped"
+    unavailable = "unavailable"
+
+
 def db_enum(enum_cls):
     # VARCHAR + CHECK instead of a native Postgres ENUM type:
     # adding a value later is a simple migration, not ALTER TYPE.
@@ -116,6 +125,18 @@ class Message(Base):
 
     request: Mapped[Request] = relationship(back_populates="messages")
     author: Mapped[User] = relationship()
+
+
+class MessageAssessment(Base):
+    """AI classification of one client message that needs sorting: the opening
+    message of a new request, or a message that arrived on a closed request."""
+    __tablename__ = "message_assessments"
+
+    message_id: Mapped[int] = mapped_column(ForeignKey("messages.id", ondelete="CASCADE"), primary_key=True)
+    request_id: Mapped[int] = mapped_column(ForeignKey("requests.id", ondelete="CASCADE"), index=True)
+    label: Mapped[TriageLabel] = mapped_column(db_enum(TriageLabel), default=TriageLabel.pending)
+    attempts: Mapped[int] = mapped_column(default=0)
+    available_at: Mapped[datetime] = created_at_column()
 
 
 class Task(Base):

@@ -9,8 +9,9 @@ from datetime import datetime, timezone
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.config import settings
 from app.models import (
-    Event, Message, MessageKind, Request, RequestStatus, Role, Task, TaskStatus, User, WaitingOn,
+    Event, Message, MessageKind, MessageAssessment, Request, RequestStatus, Role, Task, TaskStatus, User, WaitingOn,
 )
 
 
@@ -177,14 +178,22 @@ def triage(db: Session, actor: User, message_id: int, decision: str,
     if msg is None or msg.kind != MessageKind.client:
         raise NotFound("Message not found")
     req = db.get(Request, msg.request_id, with_for_update=True)
-    if decision in ("new_request", "no_action") and req.status != RequestStatus.closed:
-        raise DomainError("Moving or dismissing a message requires a closed request")
+    # Open requests: keep the message. The one exception is a brand-new request
+    # (no owner, only its opening message), which can be closed as needing no action.
+    brand_new = req.status == RequestStatus.open and req.owner_id is None and len(req.messages) == 1
+    if decision == "new_request" and req.status != RequestStatus.closed:
+        raise DomainError("Moving a message to a new request requires a closed request")
+    if decision == "no_action" and req.status != RequestStatus.closed and not brand_new:
+        raise DomainError("Only a closed request or a brand-new request can be marked as no action needed")
     if decision != "new_request" and not msg.needs_triage:
         raise DomainError("This message has already been sorted")
 
     if decision == "no_action":
         msg.needs_triage = False
         _log(db, req, actor, "triaged", decision="no_action", message_id=msg.id)
+        if brand_new:
+            req.status, req.outcome = RequestStatus.closed, "No action needed"
+            _log(db, req, actor, "closed", outcome=req.outcome)
         db.commit()
         return req.id
 
@@ -250,8 +259,12 @@ def get_client_request(db: Session, client: User, request_id: int) -> Request:
 def client_create_request(db: Session, client: User, subject: str, body: str) -> int:
     req = Request(client_id=client.id, subject=_text(subject, "Subject"))
     db.add(req)
-    db.add(Message(request=req, author_id=client.id, kind=MessageKind.client,
-                   body=_text(body, "Message"), needs_triage=True))
+    opening = Message(request=req, author_id=client.id, kind=MessageKind.client,
+                      body=_text(body, "Message"), needs_triage=True)
+    db.add(opening)
+    if settings.openai_api_key:
+        db.flush()
+        db.add(MessageAssessment(request_id=req.id, message_id=opening.id))
     _log(db, req, client, "created")
     db.commit()
     return req.id
@@ -262,7 +275,12 @@ def client_add_message(db: Session, client: User, request_id: int, body: str) ->
     # A message on a closed or unowned request needs a person to decide what
     # it is. It never reopens anything by itself.
     needs_triage = req.status == RequestStatus.closed or req.owner_id is None
-    db.add(Message(request=req, author_id=client.id, kind=MessageKind.client,
-                   body=_text(body, "Message"), needs_triage=needs_triage))
+    message = Message(request=req, author_id=client.id, kind=MessageKind.client,
+                      body=_text(body, "Message"), needs_triage=needs_triage)
+    db.add(message)
+    if settings.openai_api_key and req.status == RequestStatus.closed:
+        # A message on finished work: thank-you (T1) or a new question (T5)?
+        db.flush()
+        db.add(MessageAssessment(request_id=req.id, message_id=message.id))
     _log(db, req, client, "client_message", needs_triage=needs_triage)
     db.commit()

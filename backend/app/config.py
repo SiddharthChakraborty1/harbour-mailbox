@@ -1,4 +1,4 @@
-from pydantic import field_validator
+from pydantic import SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -9,6 +9,8 @@ class Settings(BaseSettings):
     jwt_secret: str
     jwt_expire_minutes: int = 480
     cookie_secure: bool = False
+    openai_api_key: SecretStr | None = None
+    openai_model: str = "gpt-6-luna"
 
     @field_validator("database_url")
     @classmethod

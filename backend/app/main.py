@@ -1,11 +1,28 @@
+import asyncio
+from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 from sqlalchemy.orm.exc import StaleDataError
 
 from app.routers import auth, client, staff
 from app.services import DomainError
+from app.config import settings
+from app.opening_labels import run_worker
 
-app = FastAPI(title="Harbour Mailbox")
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    stop = asyncio.Event()
+    worker = asyncio.create_task(run_worker(stop)) if settings.openai_api_key else None
+    try:
+        yield
+    finally:
+        stop.set()
+        if worker:
+            await worker
+
+
+app = FastAPI(title="Harbour Mailbox", lifespan=lifespan)
 
 app.include_router(auth.router, prefix="/api")
 app.include_router(staff.router, prefix="/api")

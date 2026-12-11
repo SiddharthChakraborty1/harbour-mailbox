@@ -4,6 +4,7 @@ import type { HistoryEvent, Message, Task, Person, RequestDetail as Detail, User
 import { nextStep } from "./nextStep";
 import { DeferredSection, LoadError, Spinner, useResource } from "../loading";
 import Avatar from "../Avatar";
+import TriageLabel from "./OpeningLabel";
 
 interface Props {
   id: number;
@@ -18,6 +19,11 @@ export default function RequestDetail({ id, me, staff, onChanged, onOpen, onBack
   const base = `/staff/requests/${id}`;
   const overview = useResource<Detail>(base + "?compact=true");
   const r = overview.data;
+  useEffect(() => {
+    if (r?.triage_label !== "pending" || overview.pending || overview.error) return;
+    const timer = setTimeout(overview.retry, 4000);
+    return () => clearTimeout(timer);
+  }, [r?.triage_label, overview.pending, overview.error, overview.retry]);
   const [sections, setSections] = useState({ messages: 0, tasks: 0, history: 0 });
   const conversation = useResource<Message[]>(base + "/messages", true, sections.messages);
   const mounted = useRef(false);
@@ -132,6 +138,7 @@ export default function RequestDetail({ id, me, staff, onChanged, onOpen, onBack
       <div className="detail-grid">
         <section className="stack conversation-panel">
           <h3 className="panel-title">Conversation with {r.client.name}</h3>
+          <TriageLabel value={r.triage_label} />
           {conversation.pending && <Spinner>Loading conversation…</Spinner>}
           {conversation.error && <LoadError message={conversation.error} retry={conversation.retry} />}
           {conversation.data && <Conversation messages={conversation.data} r={r} me={me} staff={staff} busy={busy} act={act} />}
@@ -141,7 +148,7 @@ export default function RequestDetail({ id, me, staff, onChanged, onOpen, onBack
         <aside className="stack request-panel">
           <div className="panel-title">Request details</div>
           {isOpen && <Ownership r={r} me={me} staff={staff} busy={busy} act={act} base={base} />}
-          {isOpen && <DeferredSection<Task[]> title={`Tasks (${r.open_tasks} open)`} path={base + "/tasks"} revision={sections.tasks}>
+          {isOpen && <DeferredSection<Task[]> title={`Tasks (${r.open_tasks} open)`} path={base + "/tasks"} revision={sections.tasks} defaultOpen>
             {(tasks) => <Tasks tasks={tasks} r={r} me={me} staff={staff} busy={busy} act={act} base={base}
                                onDone={(assigneeId) => assigneeId === me.id && setFinishedMyTask(true)} />}
           </DeferredSection>}
@@ -221,13 +228,15 @@ function Conversation({ messages, r, me, staff, busy, act }: Omit<Part, "base"> 
             <Avatar name={m.author.name} size={28} />
             <span className="msg-from">{m.author.name}</span>
             <span className="muted small">
-              {m.kind === "client" ? "client" : m.kind === "reply" ? "Harbour" : "🔒 private note, never shown to the client"}
+              {m.kind === "client" ? "client" : m.kind === "reply" ? "Harbour" : "🔒 Private note"}
             </span>
             <span className="muted small msg-time">{formatTime(m.created_at)}</span>
           </div>
+          {m.kind === "note" && <div className="note-flag">Only Harbour staff can see this. It is never shown to the client.</div>}
           <div className="body">{m.body}</div>
           {m.kind === "client" && (m.needs_triage || r.status === "closed") && (
-            <Triage m={m} r={r} me={me} staff={staff} busy={busy} act={act} />
+            <Triage m={m} r={r} me={me} staff={staff} busy={busy} act={act}
+                    brandNew={r.status === "open" && !r.owner && messages.length === 1} />
           )}
         </div>
       ))}
@@ -235,15 +244,23 @@ function Conversation({ messages, r, me, staff, busy, act }: Omit<Part, "base"> 
   );
 }
 
-function Triage({ m, r, me, staff, busy, act }: { m: Message; r: Detail; me: User; staff: Person[]; busy: boolean; act: Act }) {
+function Triage({ m, r, me, staff, busy, act, brandNew }: { m: Message; r: Detail; me: User; staff: Person[]; busy: boolean; act: Act; brandNew: boolean }) {
   const [splitting, setSplitting] = useState(false);
   const [subject, setSubject] = useState("");
   const [ownerId, setOwnerId] = useState<number>(me.id);
   const path = `/staff/messages/${m.id}/triage`;
 
+  // Open requests: keep the message. A brand-new request (no owner, only this
+  // message) can also be closed as needing no action, e.g. a stray thank-you.
   if (r.status === "open") {
     return <div className="triage">
-      <button disabled={busy} onClick={() => act(path, { decision: "same_request" })}>Keep on this request</button>
+      <span className="small"><strong>{brandNew ? "New request:" : "New message on this open request."}</strong></span>
+      <button disabled={busy} onClick={() => act(path, { decision: "same_request" })}>
+        {brandNew ? "Keep as a request" : "Keep on this request"}
+      </button>
+      {brandNew && (
+        <button disabled={busy} onClick={() => act(path, { decision: "no_action" })}>No action needed (close it)</button>
+      )}
     </div>;
   }
   if (!m.needs_triage && !splitting) {
@@ -251,13 +268,12 @@ function Triage({ m, r, me, staff, busy, act }: { m: Message; r: Detail; me: Use
   }
   return (
     <div className="triage">
-      {m.needs_triage && !splitting && (
+      {/* Only the choices the server allows for this request's state. */}
+      {m.needs_triage && !splitting && r.status === "closed" && (
         <>
           <span className="small"><strong>Sort this message:</strong></span>
           <button disabled={busy} onClick={() => act(path, { decision: "no_action" })}>No action needed</button>
-          <button disabled={busy} onClick={() => act(path, { decision: "same_request" })}>
-            Reopen this request
-          </button>
+          <button disabled={busy} onClick={() => act(path, { decision: "same_request" })}>Reopen this request</button>
           <button disabled={busy} onClick={() => setSplitting(true)}>It's a new request…</button>
         </>
       )}

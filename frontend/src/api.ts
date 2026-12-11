@@ -6,15 +6,23 @@ export class ApiError extends Error {
   }
 }
 
+const OFFLINE = "Can't reach Harbour right now. Check your connection and try again.";
+
 /** Call the backend. Throws ApiError with the server's message on failure. */
 export async function api<T>(path: string, options: { method?: string; body?: unknown; signal?: AbortSignal } = {}): Promise<T> {
-  const res = await fetch(`/api${path}`, {
+  let res: Response;
+  try {
+    res = await fetch(`/api${path}`, {
     method: options.method ?? (options.body !== undefined ? "POST" : "GET"),
     headers: options.body !== undefined ? { "Content-Type": "application/json" } : undefined,
     body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
     credentials: "same-origin",
     signal: options.signal,
-  });
+    });
+  } catch (err) {
+    if ((err as Error).name === "AbortError") throw err;
+    throw new ApiError(0, OFFLINE);
+  }
   if (res.status === 204) return undefined as T;
   const data = await res.json().catch(() => null);
   if (!res.ok) {
@@ -24,7 +32,9 @@ export async function api<T>(path: string, options: { method?: string; body?: un
         ? detail
         : Array.isArray(detail)
           ? detail.map((d: { msg: string }) => d.msg).join(", ")
-          : `Something went wrong (${res.status})`;
+          : [0, 502, 503, 504].includes(res.status) || (res.status === 500 && data === null)
+            ? OFFLINE   // the API itself couldn't be reached (proxy error page, no JSON)
+            : `Something went wrong (${res.status})`;
     throw new ApiError(res.status, message);
   }
   return data as T;

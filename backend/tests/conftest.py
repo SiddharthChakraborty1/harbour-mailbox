@@ -18,6 +18,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 from sqlalchemy import text  # noqa: E402
 
 from app.db import Base, SessionLocal, engine  # noqa: E402
+from app.config import settings  # noqa: E402
 from app.main import app  # noqa: E402
 from app.models import Role, StaffRole, User  # noqa: E402
 from app.security import hash_password  # noqa: E402
@@ -27,13 +28,19 @@ PASSWORD = "test-pass"
 
 @pytest.fixture(scope="session", autouse=True)
 def schema():
-    Base.metadata.drop_all(engine)
+    # Start from an empty schema, so tables renamed or removed by later
+    # migrations (e.g. opening_assessments) can't block the rebuild.
+    with engine.begin() as conn:
+        conn.execute(text("DROP SCHEMA public CASCADE"))
+        conn.execute(text("CREATE SCHEMA public"))
     Base.metadata.create_all(engine)
     yield
 
 
 @pytest.fixture(autouse=True)
-def users():
+def users(monkeypatch):
+    # Model evaluations are opt-in; ordinary API tests never use a developer key.
+    monkeypatch.setattr(settings, "openai_api_key", None)
     with engine.begin() as conn:
         conn.execute(text("TRUNCATE events, tasks, messages, requests, users RESTART IDENTITY CASCADE"))
     pw = hash_password(PASSWORD)

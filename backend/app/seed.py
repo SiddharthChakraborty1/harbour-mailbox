@@ -10,7 +10,7 @@ from sqlalchemy import select, text
 
 from app.db import SessionLocal
 from app.models import (
-    Event, Message, MessageKind, Request, RequestStatus, Role, StaffRole, Task, User, WaitingOn,
+    Event, Message, MessageAssessment, MessageKind, Request, RequestStatus, Role, StaffRole, Task, User, WaitingOn,
 )
 from app.security import hash_password
 
@@ -64,11 +64,13 @@ def seed(db) -> None:
         return req
 
     def message(req, author, kind, body, at, needs_triage=False):
-        db.add(Message(request=req, author_id=author.id, kind=kind, body=body,
-                       created_at=at, needs_triage=needs_triage))
+        msg = Message(request=req, author_id=author.id, kind=kind, body=body,
+                      created_at=at, needs_triage=needs_triage)
+        db.add(msg)
         type_ = {MessageKind.client: "client_message", MessageKind.reply: "replied",
                  MessageKind.note: "note_added"}[kind]
         event(req, author, type_, at)
+        return msg
 
     def close(req, actor, outcome, at):
         req.status, req.outcome = RequestStatus.closed, outcome
@@ -81,7 +83,7 @@ def seed(db) -> None:
     message(t1, u["elena"], C, "Could you remind me which documents you need for my annual review?", ago(days=6))
     message(t1, u["maya"], R, "Of course: last year's P60, your latest pension statement and photo ID.", ago(days=5, hours=22))
     close(t1, u["maya"], "Sent Elena the list of documents for her review", ago(days=5, hours=21))
-    message(t1, u["elena"], C, "URGENT - thank you, I've found it now!", ago(minutes=50), needs_triage=True)
+    t1_thanks = message(t1, u["elena"], C, "URGENT - thank you, I've found it now!", ago(minutes=50), needs_triage=True)
 
     # T2: a promise with a deadline and nobody accountable.
     t2 = request(u["sam"], "Application: confirmation before appointment", ago(days=5), due=now + timedelta(days=1))
@@ -111,7 +113,14 @@ def seed(db) -> None:
     message(t5, u["sam"], C, "Here's my signed application.", ago(days=35))
     message(t5, u["leo"], R, "Thanks Sam, it's been submitted to the provider.", ago(days=34))
     close(t5, u["leo"], "Application submitted and confirmed with the provider", ago(days=34))
-    message(t5, u["sam"], C, "Also, I've moved. Where should I send my new address?", ago(minutes=55), needs_triage=True)
+    t5_address = message(t5, u["sam"], C, "Also, I've moved. Where should I send my new address?", ago(minutes=55), needs_triage=True)
+
+    # Queue AI classification for the messages that arrived on closed requests
+    # (T1, T5). The API's worker processes them if it has an OpenAI key; without
+    # one, nothing is sent and no label is shown.
+    db.flush()
+    for msg in (t1_thanks, t5_address):
+        db.add(MessageAssessment(request_id=msg.request_id, message_id=msg.id))
 
     # T6: an appointment change nobody has answered; the promise has passed.
     t6 = request(u["noor"], "Moving our appointment", ago(days=3), u["maya"], acked=True, due=ago(hours=3))

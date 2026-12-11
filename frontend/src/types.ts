@@ -20,6 +20,7 @@ export interface HistoryEvent {
 export interface RequestLink { id: number; subject: string; status: "open" | "closed" }
 
 export interface RequestSummary {
+  triage_label: "pending" | "requires_attention" | "no_action_needed" | "needs_review" | "skipped" | "unavailable" | null;
   id: number; subject: string; status: "open" | "closed"; version: number;
   client: Person; owner: Person | null; due_at: string | null; acknowledged_at: string | null;
   created_at: string; last_activity_at: string; preview: string;

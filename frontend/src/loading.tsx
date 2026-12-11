@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { api } from "./api";
 
 export function Spinner({ children }: { children: ReactNode }) {
@@ -38,17 +38,18 @@ export function useResource<T>(path: string | null, enabled = true, revision = 0
     sequence.current++;
     setResult({ path, key, data });
   }
-  return { data: current?.data, error: pending ? undefined : current?.error, pending,
-           retry: () => setAttempt((n) => n + 1), replace };
+  const retry = useCallback(() => setAttempt((n) => n + 1), []);
+  return { data: current?.data, error: pending ? undefined : current?.error, pending, retry, replace };
 }
 
-export function DeferredSection<T>({ title, path, revision = 0, children }: {
-  title: string; path: string; revision?: number; children: (data: T, replace: (data: T) => void) => ReactNode;
+export function DeferredSection<T>({ title, path, revision = 0, defaultOpen = false, children }: {
+  title: string; path: string; revision?: number; defaultOpen?: boolean;
+  children: (data: T, replace: (data: T) => void) => ReactNode;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
   const resource = useResource<T>(path, open, revision);
   return (
-    <details className="card deferred" onToggle={(e) => setOpen(e.currentTarget.open)}>
+    <details className="card deferred" open={defaultOpen || undefined} onToggle={(e) => setOpen(e.currentTarget.open)}>
       <summary>{title}</summary>
       {resource.pending && <Spinner>Loading {title.toLowerCase()}…</Spinner>}
       {resource.error && <LoadError message={resource.error} retry={resource.retry} />}

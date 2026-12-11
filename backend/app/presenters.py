@@ -5,7 +5,8 @@ from sqlalchemy import exists, func, select
 from sqlalchemy.dialects.postgresql import aggregate_order_by
 from sqlalchemy.orm import Session, joinedload
 
-from app.models import Message, MessageKind, Request, RequestStatus, Task, TaskStatus, WaitingOn
+from app.config import settings
+from app.models import Message, MessageKind, MessageAssessment, Request, RequestStatus, Task, TaskStatus, WaitingOn
 from app.schemas import (
     ClientMessageOut, ClientRequestDetailOut, ClientRequestOut, PersonOut,
     RequestOverviewOut, RequestLink, RequestSummaryOut,
@@ -25,6 +26,10 @@ def staff_summary_query(viewer_id: int):
 
     return select(
         Request,
+        # AI classification of the newest message still waiting to be sorted.
+        select(MessageAssessment.label).join(Message, Message.id == MessageAssessment.message_id)
+        .where(Message.request_id == Request.id, Message.needs_triage.is_(True))
+        .order_by(MessageAssessment.message_id.desc()).limit(1).scalar_subquery().label("triage_label"),
         latest_message(Message.created_at).label("last_activity"),
         latest_message(func.substr(Message.body, 1, 140), Message.kind == MessageKind.client).label("preview"),
         latest_message(Message.kind, Message.kind != MessageKind.note).label("last_visible_kind"),
@@ -40,6 +45,8 @@ def staff_summary(row, now: datetime) -> RequestSummaryOut:
     req = row[0]
     is_open = req.status == RequestStatus.open
     return RequestSummaryOut(
+        # Hidden when this server has no AI key, e.g. seeded jobs nobody will process.
+        triage_label=row.triage_label if settings.openai_api_key else None,
         id=req.id, subject=req.subject, status=req.status, version=req.version,
         client=PersonOut.model_validate(req.client),
         owner=PersonOut.model_validate(req.owner) if req.owner else None,

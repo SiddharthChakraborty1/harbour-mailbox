@@ -3,7 +3,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from app.models import MessageKind, RequestStatus, Role, StaffRole, TaskStatus, WaitingOn
+from app.models import MessageKind, TriageLabel, RequestStatus, Role, StaffRole, TaskStatus, WaitingOn
 
 
 class ORM(BaseModel):
@@ -124,6 +124,7 @@ class RequestLink(ORM):
 
 
 class RequestSummaryOut(BaseModel):
+    triage_label: TriageLabel | None = None
     id: int
     subject: str
     status: RequestStatus

@@ -181,10 +181,21 @@ def test_reply_on_closed_request_waits_for_triage_and_can_be_split(login, users)
     assert old["follow_ups"][0]["id"] == new["id"]
 
 
-def test_dismiss_and_split_require_closed_request(login, users):
+def test_triage_choices_depend_on_the_request_state(login, users):
     client, staff = login("elena"), login("maya")
+
+    # Brand-new request (no owner, one message): can't be split, can be closed as "no action".
+    spam = new_client_request(client, body="Thanks again for everything!")
+    first = staff_get(staff, spam)["messages"][0]["id"]
+    rejected = staff.post(f"/api/staff/messages/{first}/triage", json={"decision": "new_request", "subject": "x"})
+    assert rejected.status_code == 400 and "closed" in rejected.json()["detail"]
+    dismissed = staff.post(f"/api/staff/messages/{first}/triage", json={"decision": "no_action"}).json()
+    assert dismissed["status"] == "closed" and dismissed["outcome"] == "No action needed"
+
+    # Open request that already has an owner: the message can only be kept.
     rid = new_client_request(client)
     base = f"/api/staff/requests/{rid}"
+    take(staff, rid, users["maya"])
     before = staff_get(staff, rid)
     path = f"/api/staff/messages/{before['messages'][0]['id']}/triage"
     for decision in ("no_action", "new_request"):

@@ -4,6 +4,7 @@ import { LoadError, Spinner, useResource } from "../loading";
 import Avatar from "../Avatar";
 import type { Counts, Person, RequestSummary, User } from "../types";
 import RequestDetail from "./RequestDetail";
+import TriageLabel from "./OpeningLabel";
 import { nextStep } from "./nextStep";
 
 type View = "triage" | "mine" | "all" | "closed";
@@ -44,7 +45,8 @@ export default function StaffApp({ me }: { me: User }) {
     if (first && isWide()) setSelected((cur) => cur ?? first.id);
   }, [list.data]);
   function changeView(v: View) {
-    if (v === view) return;
+    // Clicking the folder you're already in refreshes it, like an inbox.
+    if (v === view) { refresh(); return; }
     setView(v);
     setSelected(null);
   }
@@ -91,6 +93,7 @@ export default function StaffApp({ me }: { me: User }) {
                 </div>
                 <div className="subject">{r.subject}</div>
                 {r.preview && <div className="snippet">{r.preview}</div>}
+                <TriageLabel value={r.triage_label} />
                 <div className="chips">
                   <span className={`chip ${step.tone}`}>{step.title}</span>
                   <span className="muted small">{r.owner ? `→ ${r.owner.name.split(" ")[0]}` : "no owner"}</span>
