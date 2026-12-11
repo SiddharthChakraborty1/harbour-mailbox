@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { api, ApiError, formatTime, isWide, shortTime } from "../api";
+import { useState } from "react";
+import { api, ApiError, formatTime, shortTime } from "../api";
 import { LoadError, Spinner, useResource } from "../loading";
 import Avatar from "../Avatar";
 import type { ClientRequest, ClientRequestDetail } from "../types";
@@ -9,10 +9,6 @@ export default function ClientApp() {
   const requests = list.data ?? [];
   const [selected, setSelected] = useState<number | "new" | null>(null);
 
-  useEffect(() => {
-    const first = list.data?.[0];
-    if (first && isWide()) setSelected((cur) => cur ?? first.id);
-  }, [list.data]);
   const current = requests.find((r) => r.id === selected);
   return (
     <div className={selected !== null ? "client-app has-selection" : "client-app"}>

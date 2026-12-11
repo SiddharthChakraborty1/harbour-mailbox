@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { formatTime, isWide, shortTime } from "../api";
+import { formatTime, shortTime } from "../api";
 import { LoadError, Spinner, useResource } from "../loading";
 import Avatar from "../Avatar";
 import type { Counts, Person, RequestSummary, User } from "../types";
@@ -40,10 +40,6 @@ export default function StaffApp({ me }: { me: User }) {
   const list = useResource<RequestSummary[]>(view && `/staff/requests?view=${view}`, true, revision);
   const directory = useResource<Person[]>("/staff/users");
   const [selected, setSelected] = useState<number | null>(null);
-  useEffect(() => {
-    const first = list.data?.[0];
-    if (first && isWide()) setSelected((cur) => cur ?? first.id);
-  }, [list.data]);
   function changeView(v: View) {
     // Clicking the folder you're already in refreshes it, like an inbox.
     if (v === view) { refresh(); return; }
@@ -115,6 +111,13 @@ export default function StaffApp({ me }: { me: User }) {
               <div className="empty-icon">✉</div>
               <h3>Select a request</h3>
               <p className="muted">Click one in the list to read it and see what to do next.</p>
+              {counts && (
+                <div className="row-inline centre-row">
+                  <button onClick={() => changeView("triage")}>{counts.triage} new & unsorted</button>
+                  <button onClick={() => changeView("mine")}>{counts.mine} in my work</button>
+                  <button onClick={() => changeView("all")}>{counts.all} open in total</button>
+                </div>
+              )}
             </div>
           )}
       </main>
