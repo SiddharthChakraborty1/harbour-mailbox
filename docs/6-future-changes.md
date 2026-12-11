@@ -2,7 +2,7 @@
 
 # 6. Future changes the design is ready for
 
-## A. Joint access for partners (T4)
+## A. Joint access for partners (T4: Oliver asking for Elena's documents)
 Elena: *"My partner can see our joint paperwork. That doesn't mean they can see everything I send you."*
 - **Data:** table `request_participants (request_id, client_id, added_by, reason, created_at)`; additive, existing requests simply have none.
 - **Code:** one access rule changes (`services.get_client_request` and the client list query): main client **or** participant. Staff share/unshare endpoints write `access_granted` / `access_removed` events with a reason. Notes stay hidden from every client.
@@ -19,7 +19,7 @@ Email plugs into the **same service functions** as the portal; ownership, triage
 5. Find the request from `In-Reply-To`/`References`, else a signed reply token, else create a new one; **never trust the subject alone**, and the sender must match that request's client.
 6. Call `client_create_request` or `client_add_message`; a message on a closed request goes to triage, as in the portal.
 
-**Outbound:** a reply is saved with an outbox row in one transaction; a worker sends it with its own `Message-ID` and `In-Reply-To`, so it threads in the client's mailbox. **Only replies can enter the outbox, never notes.** Delivery results update the message, solving T6 ("Reply to Noor failed to send").
+**Outbound:** a reply is saved with an outbox row in one transaction; a worker sends it with its own `Message-ID` and `In-Reply-To`, so it threads in the client's mailbox. **Only replies can enter the outbox, never notes.** Delivery results update the message, solving T6, Noor's reply with unknown delivery ("Reply to Noor failed to send").
 
 **Data (additive):** `messages.channel`, `external_message_id` (unique), `in_reply_to`, `delivery_status`; tables `client_emails`, `outbox`. Existing messages become `channel = portal`.
 

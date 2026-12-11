@@ -7,7 +7,7 @@
 
 ## Browser and edge-case runs (Playwright)
 On a local copy of the full stack, with a fake AI provider:
-- **End-to-end flows** as different staff and clients (T1, T2, T3, T5, AI labels, reassignment, non-owner replies, colleague tasks, client isolation): no console errors or failed API calls.
+- **End-to-end flows** as different staff and clients (the Monday threads: Elena's thank-you, Sam's application, the signed form, Sam's new address; AI labels, reassignment, non-owner replies, colleague tasks, client isolation): no console errors or failed API calls.
 - **46 API edge cases:** blank and over-long input, unknown users, double "Got it", tasks on closed requests, triage of notes and missing messages, **two simultaneous closes** (one succeeds, one history entry) and **two simultaneous splits** (one new request).
 - **Desktop (1440px) and mobile (390px):** full flows without sideways scrolling; a double-clicked Send makes one reply; HTML shows as text; a 200-character word wraps; concurrent edits show "Someone else changed" with Reload; a server outage shows a clear message.
 - **Bugs found and fixed:** the current folder didn't refresh on click; a vague error when the server was unreachable; a UI offering actions the server rejected; an AI rule too strict for real thank-yous; on mobile, the conversation squeezed into a narrow column (found on the live site; my mobile check had only looked for sideways scrolling, and now also measures widths).

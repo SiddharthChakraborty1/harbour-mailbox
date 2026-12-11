@@ -14,7 +14,7 @@
 
 **Next priority**
 1. A user test with a fresh person, then fix what they struggle with.
-2. Email in and out ([6B](6-future-changes.md)): the biggest gap to the brief's "mailbox"; clients keep their habit, and it closes T6.
+2. Email in and out ([6B](6-future-changes.md)): the biggest gap to the brief's "mailbox"; clients keep their habit, and it closes T6 (Noor's reply, delivery unknown).
 3. Joint access ([6A](6-future-changes.md)) and session revocation.
 
 ---

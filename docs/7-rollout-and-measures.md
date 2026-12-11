@@ -16,7 +16,7 @@
 |---|---|
 | Time from arrival to an owner | Leo's "I assumed they were handling it" |
 | Time from assignment to "Got it" | Accountability actually taken |
-| Requests past their due date | Promises kept (T2) |
+| Requests past their due date | Promises kept (T2: Sam's appointment) |
 | Closed requests with a real outcome | Priya's "solved, not just replied" |
 | **Follow-ups or reopens within 14 days of closing** | Whether "closed" meant solved |
 | Age of the oldest unsorted message | Nothing sitting unseen |

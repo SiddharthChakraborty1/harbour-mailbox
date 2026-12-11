@@ -8,8 +8,8 @@ Every quote and Monday thread shows the state of a **conversation** standing in 
 | Evidence | Failure |
 |---|---|
 | Leo: *"Someone read this yesterday, but nobody replied. I assumed they were handling it."* | Read is not owned |
-| Maya: *"I answered the question, but we still need the signed form. Is this done or not?"* (T3) | Replied is not done |
-| Elena: *"I replied to last month's email because it had the background. This is a new question."* (T5) | Same thread is not the same request |
+| Maya: *"I answered the question, but we still need the signed form. Is this done or not?"* (T3, Elena's signed form) | Replied is not done |
+| Elena: *"I replied to last month's email because it had the background. This is a new question."* (T5, Sam's new address on an old thread) | Same thread is not the same request |
 | Priya: *"A fast reply looks good on the dashboard. It doesn't tell me whether we solved the problem."* | Fast is not solved |
 | T2: Sam, no owner, appointment tomorrow | Nobody accountable for a promise |
 
@@ -30,19 +30,19 @@ Every quote and Monday thread shows the state of a **conversation** standing in 
 | Item | Status |
 |---|---|
 | Leo: nobody replied | Solved: single owner, Got it, unconfirmed work visible |
-| Maya: done or not? (T3) | Solved: tasks block closing; outcome required |
+| Maya: done or not? (T3, Elena's signed form) | Solved: tasks block closing; outcome required |
 | Priya: one accountable person, two teams | Solved: one owner + tasks for colleagues |
-| Elena: new question in an old thread (T5) | Solved: triage, linked new request |
+| Elena: new question in an old thread (T5, Sam's new address) | Solved: triage, linked new request |
 | Leo: note must never reach the client | Solved: enforced in the API, tested |
-| T2: no owner, deadline tomorrow | Solved: New & unsorted, due date, overdue flag |
-| Maya: opening every unread email (T1) | Mostly: My work, next-step banner, No action needed, AI classification |
+| T2: Sam's application, no owner, deadline tomorrow | Solved: New & unsorted, due date, overdue flag |
+| Maya: opening every unread email (T1, Elena's "thank you, found it") | Mostly: My work, next-step banner, No action needed, AI classification |
 | Priya: fast is not solved | Partly: every close records an outcome; no reporting view yet |
-| Elena: partner sees joint paperwork only (T4) | Partly: clients fully isolated; shared access designed ([6](6-future-changes.md)) |
-| T6: draft saved, delivery unknown | Not handled: needs real email, designed ([6](6-future-changes.md)) |
+| Elena: partner sees joint paperwork only (T4, Oliver asking for Elena's documents) | Partly: clients fully isolated; shared access designed ([6](6-future-changes.md)) |
+| T6: Noor's reply, draft saved, delivery unknown | Not handled: needs real email, designed ([6](6-future-changes.md)) |
 
 **Deferred, and why**
-- **Email in and out:** most of the evidence is about ownership and knowing when work is done, not about delivery; only T6 is a delivery problem. The design is ready ([6B](6-future-changes.md)).
-- **Joint access (T4):** it needs a decision Harbour hasn't recorded (what is joint, and who consented), so building it now would mean guessing. Designed in [6A](6-future-changes.md).
+- **Email in and out:** most of the evidence is about ownership and knowing when work is done, not about delivery; only T6 (Noor's reply, delivery unknown) is a delivery problem. The design is ready ([6B](6-future-changes.md)).
+- **Joint access (T4, Oliver asking for Elena's documents):** it needs a decision Harbour hasn't recorded (what is joint, and who consented), so building it now would mean guessing. Designed in [6A](6-future-changes.md).
 - **Reporting dashboard:** outcomes need recording first; the measures come from them ([7](7-rollout-and-measures.md)).
 - **Attachments, notifications outside the app, teams:** not needed to take a request from arrival to outcome.
 - **Account management:** no sign-up, invite, password reset or admin screen; all staff and client accounts come from the seed script. Not part of the evidence.

@@ -4,7 +4,7 @@
 
 On when `OPENAI_API_KEY` is set (`OPENAI_MODEL` optional). Without a key nothing loads, nothing is sent, no label shows.
 
-**What it does:** classifies the opening message of a **new request** and any message arriving on a **closed request** (T1's thank-you, T5's new question) as *requires attention*, *no action needed* or *needs review*. Staff see it on the unsorted message only. It never sorts, assigns or closes; a person decides, and that's recorded.
+**What it does:** classifies the opening message of a **new request** and any message arriving on a **closed request** (Elena's thank-you in T1, Sam's new question in T5) as *requires attention*, *no action needed* or *needs review*. Staff see it on the unsorted message only. It never sorts, assigns or closes; a person decides, and that's recorded.
 
 **Privacy before sending**
 1. Strip quoted history and signatures.

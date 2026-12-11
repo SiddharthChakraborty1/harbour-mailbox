@@ -6,11 +6,11 @@
 
 | Decision | Rejected | Why | Trade-off |
 |---|---|---|---|
-| Tasks; no closing with open tasks; outcome required | Open/Complete on an email | T3: replied isn't done | Staff record tasks |
+| Tasks; no closing with open tasks; outcome required | Open/Complete on an email | T3 (Elena's signed form): replied isn't done | Staff record tasks |
 | Direct assignment + "Got it" | Acceptance queue | Never without an owner | One extra click |
-| Any staff can (re)assign; reason to take a colleague's work; recorded | Only selected people | T2 stalls if they're away | Anyone can move work |
+| Any staff can (re)assign; reason to take a colleague's work; recorded | Only selected people | T2 (Sam's unowned application) stalls if they're away | Anyone can move work |
 | Append-only history, same transaction | Assignment-only log; field diffs | Who did what, always | Every action must log (`services.py`) |
-| Closed/unowned-request messages go to triage; no auto-reopen | Auto-reopen | T1 thank-yous, T5 new asks | A person sorts them |
+| Closed/unowned-request messages go to triage; no auto-reopen | Auto-reopen | T1 (Elena's thank-you), T5 (Sam's new question) | A person sorts them |
 | Split into a linked new request | Reopen old; add a task to it | Old outcome stays true; own owner and due date | Two items, not one |
 | Split/dismiss only on closed requests; a brand-new request can close as "no action needed" | Allow on any request | On an open request the owner handles it | No splitting out of an open request |
 | Colleague tasks appear in their My work; one owner | Teams | Priya: one accountable person | No push notification yet |
