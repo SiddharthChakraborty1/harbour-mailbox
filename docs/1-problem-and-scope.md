@@ -40,7 +40,22 @@ Every quote and Monday thread shows the state of a **conversation** standing in 
 | Elena: partner sees joint paperwork only (T4) | Partly: clients fully isolated; shared access designed ([6](6-future-changes.md)) |
 | T6: draft saved, delivery unknown | Not handled: needs real email, designed ([6](6-future-changes.md)) |
 
-**Not built on purpose:** email in/out and joint access (both designed in [6](6-future-changes.md)), attachments, a reporting dashboard, notifications outside the app, teams, and account management: there's no sign-up, invite, password reset or admin screen, so all staff and client accounts come from the seed script.
+**Deferred, and why**
+- **Email in and out:** most of the evidence is about ownership and knowing when work is done, not about delivery; only T6 is a delivery problem. The design is ready ([6B](6-future-changes.md)).
+- **Joint access (T4):** it needs a decision Harbour hasn't recorded (what is joint, and who consented), so building it now would mean guessing. Designed in [6A](6-future-changes.md).
+- **Reporting dashboard:** outcomes need recording first; the measures come from them ([7](7-rollout-and-measures.md)).
+- **Attachments, notifications outside the app, teams:** not needed to take a request from arrival to outcome.
+- **Account management:** no sign-up, invite, password reset or admin screen; all staff and client accounts come from the seed script. Not part of the evidence.
+
+## Monday morning: missing information and assumptions
+| Thread | What the product helps staff notice and do | Missing from today's records | Assumption |
+|---|---|---|---|
+| T1 Elena, "URGENT, thank you" | Lands in New & unsorted labelled *No action needed*; one click dismisses it | What was found; whether anything else is outstanding | "URGENT" refers to the earlier search, not a new problem |
+| T2 Sam, appointment Tuesday | No owner, so it shows in New & unsorted; a due date before Tuesday; overdue flag; tasks list what's missing | What is outstanding on the application; who promised the confirmation | The promise came from Harbour in Thursday's reply |
+| T3 Elena, signed form | A task "signed form, waiting on client" keeps it open; it can't be closed as complete | Nothing records that the form is still needed | The work isn't done until the form arrives |
+| T4 Oliver, joint paperwork | Oliver sees only his own requests; Leo can't share by mistake; a private note asks a colleague | What Elena consented to share; which documents are joint | Nothing of Elena's goes to Oliver without her recorded consent |
+| T5 Sam, new address | Goes to New & unsorted instead of reopening the old request; split into a linked new request with its own owner | Whether Leo should own the new work | A change of address is new work, not part of the finished application |
+| T6 Noor, appointment move | Not solved yet: replies happen in the app; delivery status needs real email ([6B](6-future-changes.md)) | Whether the reply was sent or delivered; whether the appointment moved | Noor hasn't had an answer |
 
 ## Rejected: telling the client when an owner is assigned
 Reassuring on the surface, but every internal reassignment (Maya on leave → Leo) would email the client, and it's the "fast reply" signal Priya says doesn't mean solved. Instead, the portal shows a status line: who has it and when to expect a reply.
