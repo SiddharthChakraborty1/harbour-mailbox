@@ -9,7 +9,7 @@ Every quote and Monday thread shows the state of a **conversation** standing in 
 |---|---|
 | Leo: *"Someone read this yesterday, but nobody replied. I assumed they were handling it."* | Read is not owned |
 | Maya: *"I answered the question, but we still need the signed form. Is this done or not?"* (T3, Elena's signed form) | Replied is not done |
-| Elena: *"I replied to last month's email because it had the background. This is a new question."* (T5, Sam's new address on an old thread) | Same thread is not the same request |
+| Elena: *"I replied to last month's email because it had the background. This is a new question."* (also T5: Sam's new address on an old thread) | Same thread is not the same request |
 | Priya: *"A fast reply looks good on the dashboard. It doesn't tell me whether we solved the problem."* | Fast is not solved |
 | T2: Sam, no owner, appointment tomorrow | Nobody accountable for a promise |
 
@@ -32,7 +32,7 @@ Every quote and Monday thread shows the state of a **conversation** standing in 
 | Leo: nobody replied | Solved: single owner, Got it, unconfirmed work visible |
 | Maya: done or not? (T3, Elena's signed form) | Solved: tasks block closing; outcome required |
 | Priya: one accountable person, two teams | Solved: one owner + tasks for colleagues |
-| Elena: new question in an old thread (T5, Sam's new address) | Solved: triage, linked new request |
+| Elena: new question in an old thread (also T5: Sam's new address) | Solved: triage, linked new request |
 | Leo: note must never reach the client | Solved: enforced in the API, tested |
 | T2: Sam's application, no owner, deadline tomorrow | Solved: New & unsorted, due date, overdue flag |
 | Maya: opening every unread email (T1, Elena's "thank you, found it") | Mostly: My work, next-step banner, No action needed, AI classification |
