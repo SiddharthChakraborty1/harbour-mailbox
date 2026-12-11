@@ -67,7 +67,7 @@ export default function StaffApp({ me }: { me: User }) {
             <span className="muted small">{current.hint}</span>
           </div>
         )}
-        {(list.pending || countsRead.pending || directory.pending) && <Spinner>Loading inbox…</Spinner>}
+        {((list.pending && !list.data) || (countsRead.pending && !countsRead.data) || (directory.pending && !directory.data)) && <Spinner>Loading inbox…</Spinner>}
         {countsRead.error && <LoadError message={countsRead.error} retry={countsRead.retry} />}
         {directory.error && <LoadError message={directory.error} retry={directory.retry} />}
         {list.error && <LoadError message={list.error} retry={list.retry} />}

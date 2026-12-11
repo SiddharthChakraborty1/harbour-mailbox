@@ -15,7 +15,7 @@ export default function ClientApp() {
       <section className="list inbox">
         <div className="inbox-header row-inline">
           <h2 className="grow">My requests</h2>
-          <button className="primary" onClick={() => setSelected("new")}>New request</button>
+          <button className="primary list-new" onClick={() => setSelected("new")}>New request</button>
         </div>
         {list.pending && <Spinner>Loading requests…</Spinner>}
         {list.error && <LoadError message={list.error} retry={list.retry} />}

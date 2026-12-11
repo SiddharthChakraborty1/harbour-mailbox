@@ -79,6 +79,9 @@ aside h3 { margin: 0; }
   .client-app { grid-template-columns: 260px minmax(0, 1fr); }
 }
 /* Narrow windows: views become a row of tabs, list and detail stack. */
+/* Wide screens: with nothing open, the summary pane has its own New request button. */
+.client-app:not(.has-selection) .list-new { display: none; }
+
 @media (max-width: 820px) {
   .app { height: auto; min-height: 100vh; }
   .staff-app, .client-app { display: flex; flex-direction: column; }
@@ -87,6 +90,7 @@ aside h3 { margin: 0; }
   /* Show the list or the open request, never both squeezed together. */
   .has-selection .list { display: none; }
   .staff-app:not(.has-selection) .detail, .client-app:not(.has-selection) .detail { display: none; }
+  .client-app:not(.has-selection) .list-new { display: inline-block; }
   .detail .back-link { display: inline-block !important; margin-bottom: 10px; }
 }
 .back-link { display: none !important; }
